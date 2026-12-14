@@ -1,0 +1,7 @@
+# Respaldos locales y builds generados
+_backup_original/
+node_modules/
+www/
+android/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,203 @@
+/* ==========================================
+   TIRO MAESTRO - ESTILOS PRINCIPALES
+   ========================================== */
+
+:root {
+    --borde-madera: #4a2e15;
+    --sombra-mesa: rgba(0, 0, 0, 0.8);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+    overflow: hidden;
+    height: 100vh;
+    height: 100dvh;
+    width: 100vw;
+    border: 6px solid var(--borde-madera);
+    box-shadow: inset 0 0 18px var(--sombra-mesa);
+    animation: panoCambiante 18s infinite ease-in-out;
+    transition: border 0.3s ease, box-shadow 0.3s ease, background-color 0.4s ease;
+}
+
+/* Paño estático cuando el usuario elige un color fijo */
+body.tm-cloth-static {
+    animation: none !important;
+}
+
+/* Áreas seguras para celulares con notch / barra de gestos */
+.tm-safe-pad {
+    padding-top: max(0.625rem, env(safe-area-inset-top));
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    padding-left: max(0.625rem, env(safe-area-inset-left));
+    padding-right: max(0.625rem, env(safe-area-inset-right));
+}
+
+.tm-safe-top {
+    padding-top: max(0.375rem, env(safe-area-inset-top));
+}
+
+/* Tablet */
+@media (min-width: 640px) {
+    body {
+        border-width: 12px;
+        box-shadow: inset 0 0 35px var(--sombra-mesa);
+    }
+}
+
+/* Escritorio / pantallas grandes */
+@media (min-width: 1024px) {
+    body {
+        border-width: 16px;
+        box-shadow: inset 0 0 50px var(--sombra-mesa);
+    }
+}
+
+/* Celulares en modo horizontal (poca altura) */
+@media (max-height: 520px) and (orientation: landscape) {
+    body {
+        border-width: 4px;
+    }
+    .tm-hero {
+        margin-bottom: 0.5rem !important;
+    }
+    .tm-hero-badge,
+    .tm-hero-sub {
+        display: none !important;
+    }
+    #tm-dashboard {
+        margin-bottom: 0.5rem !important;
+    }
+    .tm-card {
+        padding: 0.75rem !important;
+    }
+}
+
+@keyframes panoCambiante {
+    0%   { background-color: #0b6623; }
+    33%  { background-color: #0f52ba; }
+    66%  { background-color: #8b0000; }
+    100% { background-color: #0b6623; }
+}
+
+/* Modo Inmersivo (Sin bordes ni barra superior) */
+body.modo-inmersivo {
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* Sombras de texto sobre el paño */
+.tm-title-shadow {
+    text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+.tm-subtitle-shadow {
+    text-shadow: 1px 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* Panel glass sobre el paño */
+.tm-glass {
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+body.tm-light-mode .tm-glass {
+    background: rgba(255, 255, 255, 0.88);
+    border-color: rgba(15, 23, 42, 0.12);
+    color: #0f172a;
+}
+
+/* Tarjetas de módulos */
+.tm-card {
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    transition: transform 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+}
+
+html.dark .tm-card {
+    background: rgba(30, 41, 59, 0.92);
+    color: #f8fafc;
+}
+
+html.dark .tm-card h2 {
+    color: #f8fafc;
+}
+
+html.dark .tm-card p {
+    color: #cbd5e1;
+}
+
+.tm-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.35);
+}
+
+.tm-card:active {
+    transform: scale(0.97);
+}
+
+/* Botones de color de paño */
+.tm-cloth-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.tm-cloth-dot:hover {
+    transform: scale(1.12);
+}
+
+.tm-cloth-dot.active {
+    border-color: #facc15;
+    box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35);
+    transform: scale(1.12);
+}
+
+/* Selector rápido en la barra del visor */
+.tm-quick-nav {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.tm-quick-nav::-webkit-scrollbar {
+    display: none;
+}
+
+.tm-quick-btn {
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.tm-quick-btn.active {
+    background-color: #2563eb;
+    color: #ffffff;
+    border-color: #60a5fa;
+}
+
+/* Spinner de carga del iframe */
+.tm-spinner {
+    width: 38px;
+    height: 38px;
+    border: 4px solid rgba(255, 255, 255, 0.2);
+    border-top-color: #facc15;
+    border-radius: 50%;
+    animation: tmSpin 0.8s linear infinite;
+}
+
+@keyframes tmSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Toast de notificaciones */
+#tm-toast {
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}

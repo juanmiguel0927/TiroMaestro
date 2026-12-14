@@ -1,0 +1,10 @@
+{
+  "appId": "com.tiromaestro.app",
+  "appName": "Tiro Maestro",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#0b6623"
+  }
+}

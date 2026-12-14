@@ -1,0 +1,11 @@
+{
+  "name": "Tiro Maestro",
+  "short_name": "Tiro Maestro",
+  "description": "Plataforma unificada de billar: Sistema de Diamantes, Examen Pool, Plan de Entrenamiento, Técnica y Herramientas.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b6623",
+  "theme_color": "#1e293b",
+  "lang": "es"
+}

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tiro Maestro - Entrenador de Billar</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: { felt: '#15803d', feltDark: '#14532d', wood: '#3f2e18', woodLight: '#5c4028' },
+                    animation: { 'fade-in': 'fadeIn 0.5s ease-out', 'pop-up': 'popUp 2s ease-out forwards', 'roll-in': 'rollIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275)' },
+                    keyframes: {
+                        fadeIn: { '0%': { opacity: '0', transform: 'translateY(10px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
+                        popUp: { '0%': { opacity: '0', transform: 'translate(-50%, 20px) scale(0.9)' }, '10%': { opacity: '1', transform: 'translate(-50%, 0) scale(1)' }, '80%': { opacity: '1', transform: 'translate(-50%, 0) scale(1)' }, '100%': { opacity: '0', transform: 'translate(-50%, -20px) scale(0.9)' } },
+                        rollIn: { '0%': { opacity: '0', transform: 'scale(0.5) rotate(-180deg)' }, '100%': { opacity: '1', transform: 'scale(1) rotate(0deg)' } }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <link rel="stylesheet" href="./styles.css">
+    <script src="../../js/module-bridge.js"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen overflow-y-auto">
+    <div id="root"></div>
+
+    <script type="text/babel" src="./app.jsx"></script>
+    <script src="./realism.js"></script>
+</body>
+</html>

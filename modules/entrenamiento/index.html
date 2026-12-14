@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tiro Maestro: Plan de Entrenamiento de Billar</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/cal-heatmap@4.2.3/dist/cal-heatmap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.11.338/pdf.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cal-heatmap@4.2.3/dist/cal-heatmap.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="../../js/module-bridge.js"></script>
+</head>
+<body>
+    <div id="welcome-modal" class="modal-overlay visible">
+        <div class="pool-table"></div>
+        <div class="modal-content">
+            <h2>Tiro Maestro</h2>
+            <p>Tu viaje hacia la maestría comienza aquí. ¿Cómo quieres empezar?</p>
+            <div class="modal-buttons">
+                <button id="btn-new-user" class="billiard-ball ball-1">
+                    <span class="ball-number">1</span>
+                    <span class="ball-label">Nuevo Perfil</span>
+                </button>
+                <button id="btn-load-user" class="billiard-ball ball-2">
+                    <span class="ball-number">2</span>
+                    <span class="ball-label">Cargar Perfil</span>
+                </button>
+                <button id="btn-import-profile" class="billiard-ball ball-3">
+                     <span class="ball-number">3</span>
+                    <span class="ball-label">Importar</span>
+                </button>
+                <button id="btn-guest-user" class="billiard-ball ball-8">
+                     <span class="ball-number">8</span>
+                    <span class="ball-label">Invitado</span>
+                </button>
+            </div>
+            
+            <!-- Enlace unificado hacia Examen Pool -->
+            <a href="../examen/index.html" onclick="if (window.parent && window.parent !== window) { event.preventDefault(); window.parent.postMessage({ type: 'tiro-maestro:navigate', moduleId: 'examen' }, '*'); }" class="btn-exam-link">
+                🎱 Tiro Maestro (Examen Pool)
+            </a>
+
+        </div>
+    </div>
+
+    <div id="load-user-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>Cargar Perfil</h2>
+            <div id="load-user-list"></div>
+            <div class="modal-buttons">
+                 <button class="btn-back-to-welcome">Volver</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="new-user-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2 id="new-user-title">Crear Nuevo Perfil</h2>
+            <p>Personaliza tu camino hacia la maestría.</p>
+            <form id="setup-form">
+                <div class="form-group">
+                    <label for="user-name">Tu Nombre:</label>
+                    <input type="text" id="user-name" required>
+                    <p class="error-message" id="name-error">Por favor, introduce un nombre.</p>
+                </div>
+                <div class="form-user-name">
+                    <label>Días de Entrenamiento:</label>
+                    <div class="days-checkbox-group" id="training-days-group">
+                        <label><input type="checkbox" value="Lunes">Lunes</label>
+                        <label><input type="checkbox" value="Martes">Martes</label>
+                        <label><input type="checkbox" value="Miércoles">Miércoles</label>
+                        <label><input type="checkbox" value="Jueves">Jueves</label>
+                        <label><input type="checkbox" value="Viernes">Viernes</label>
+                        <label><input type="checkbox" value="Sábado">Sábado</label>
+                        <label><input type="checkbox" value="Domingo">Domingo</label>
+                    </div>
+                    <p class="error-message" id="days-error">Por favor, selecciona al menos 2 días.</p>
+                </div>
+                <div class="form-group form-buttons">
+                    <button type="submit" style="background-color: var(--accent-color); color: white;">Crear Mi Plan</button>
+                    <button type="button" id="btn-cancel-edit" style="display: none; background-color: var(--secondary-color); color: white;">Cancelar</button>
+                </div>
+            </form>
+            <div id="back-button-container" class="modal-buttons">
+                <button class="btn-back-to-welcome" style="background-color: var(--secondary-color);">Volver</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="reset-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h3>Confirmar Reinicio</h3>
+            <p>¿Estás seguro de que quieres borrar este progreso? Esta acción no se puede deshacer.</p>
+            <div class="modal-buttons">
+                <button id="modal-cancel">Cancelar</button>
+                <button id="modal-confirm">Sí, Reiniciar</button>
+            </div>
+        </div>
+    </div>
+
+     <div id="overwrite-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h3>Sobrescribir Perfil</h3>
+            <p id="overwrite-modal-text"></p>
+            <div class="modal-buttons">
+                <button id="overwrite-cancel">Cancelar</button>
+                <button id="overwrite-confirm" style="background-color: var(--danger-color); color: white;">Sí, Sobrescribir</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="alert-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h3 id="alert-modal-title"></h3>
+            <p id="alert-modal-text"></p>
+            <div class="modal-buttons">
+                <button id="alert-ok" style="background-color: var(--accent-color); color: white;">Aceptar</button>
+            </div>
+        </div>
+    </div>
+<div id="glossary-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Glosario de Billar</h2>
+                <button class="modal-close-btn">&times;</button>
+            </div>
+            <input type="text" id="glossary-search" placeholder="Buscar término...">
+            <div id="glossary-content-wrapper">
+                <div id="glossary-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="term-definition-modal" class="modal-overlay">
+        <div class="modal-content">
+             <div class="modal-header">
+                <h2 id="term-modal-title"></h2>
+                <button class="modal-close-btn">&times;</button>
+            </div>
+            <p id="term-modal-definition"></p>
+        </div>
+    </div>
+
+     <div id="recommendation-modal" class="modal-overlay">
+        <div class="modal-content">
+             <div class="modal-header">
+                <h2>Recomendación Semanal</h2>
+                <button class="modal-close-btn">&times;</button>
+            </div>
+            <p id="recommendation-text"></p>
+        </div>
+    </div>
+
+    <div id="pdf-viewer-modal" class="modal-overlay">
+        <div class="modal-content">
+             <div class="modal-header">
+                <h2 id="pdf-modal-title">Diagrama del Tiro</h2>
+                <button class="modal-close-btn">&times;</button>
+            </div>
+            <div class="pdf-nav">
+                <div class="pdf-zoom">
+                    <button id="pdf-zoom-out">-</button>
+                    <button id="pdf-zoom-in">+</button>
+                </div>
+                <button id="pdf-prev-page">&lt; Anterior</button>
+                <span id="pdf-page-info">Página <span id="pdf-current-page"></span> de <span id="pdf-total-pages"></span></span>
+                <button id="pdf-next-page">Siguiente &gt;</button>
+            </div>
+            <div id="pdf-canvas-container">
+                <div id="pdf-loader">Cargando diagrama...</div>
+                <canvas id="pdf-canvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div id="shot-of-the-day-modal" class="modal-overlay">
+        <div class="modal-content">
+             <div class="modal-header">
+                <h2>🎲 Tiro del Día</h2>
+                <button class="modal-close-btn">&times;</button>
+            </div>
+            <div id="shot-of-the-day-content"></div>
+        </div>
+    </div>
+
+    <div id="achievement-unlocked-modal" class="modal-overlay">
+        <div class="modal-content" style="text-align: center;">
+            <h2 style="color: var(--warning-color);">¡Logro Desbloqueado!</h2>
+            <div id="unlocked-achievement-icon" style="font-size: 4rem; margin: 15px 0;"></div>
+            <h3 id="unlocked-achievement-name"></h3>
+            <p id="unlocked-achievement-desc"></p>
+            <button id="achievement-ok-btn" style="background-color: var(--accent-color); color: white; padding: 10px 20px; border-radius: 5px; border: none; cursor: pointer;">¡Genial!</button>
+        </div>
+    </div>
+
+    <div id="level-up-modal" class="modal-overlay">
+        <div class="modal-content" style="text-align: center;">
+            <h2 style="color: var(--warning-color);">🎉 ¡Subiste de Nivel! 🎉</h2>
+            <div id="level-up-icon" style="font-size: 4rem; margin: 15px 0;"></div>
+            <h3 id="level-up-name"></h3>
+            <button id="level-up-ok-btn" style="background-color: var(--accent-color); color: white; padding: 10px 20px; border-radius: 5px; border: none; cursor: pointer;">¡Continuar!</button>
+        </div>
+    </div>
+
+    <div id="generated-session-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📋 Tu Sesión Personalizada de Hoy</h2>
+                <button class="modal-close-btn">&times;</button>
+            </div>
+            <div id="generated-session-content"></div>
+        </div>
+    </div>
+
+     <div id="my-sessions-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Mis Sesiones Guardadas</h2>
+                <button class="modal-close-btn">&times;</button>
+            </div>
+            <div id="my-sessions-list"></div>
+        </div>
+    </div>
+
+    <div id="rating-suggestion-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>¡Buen Trabajo!</h2>
+                <button class="modal-close-btn">&times;</button>
+            </div>
+            <p id="rating-suggestion-text"></p>
+            <div class="modal-buttons">
+                <button id="accept-rating-btn" style="background-color: var(--success-color); color: white;">Aceptar</button>
+                <button class="modal-close-btn" style="background-color: var(--secondary-color); color: white;">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="session-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="session-modal-title">Sesión de Práctica</h3>
+                <button class="modal-close-btn">&times;</button>
+            </div>
+            <div id="session-content-wrapper">
+                <div id="timer-view">
+                    <p>¡Concéntrate! Cuando el tiempo termine, podrás registrar tus notas.</p>
+                    <div id="timer-display">00:00</div>
+                </div>
+                <div id="shot-logger-ui" style="display: none;">
+                    <div class="shot-logger-container">
+                        <div class="shot-logger-diagram">
+                            <canvas id="shot-logger-canvas"></canvas>
+                            <div id="shot-logger-pdf-loader">Cargando diagrama...</div>
+                        </div>
+                        <div class="shot-logger-controls">
+                            <p id="shot-logger-task-text"></p>
+                            <select id="shot-logger-shot-selector" style="display: none;"></select>
+                            <p id="shot-logger-best-score"></p>
+                            <div id="shot-logger-counter">0 / 10</div>
+                            <div class="shot-logger-buttons">
+                                <button id="btn-miss">Fallo</button>
+                                <button id="btn-hit">Acierto</button>
+                            </div>
+                            <div id="shot-logger-next-prompt">
+                                <p>¡Ejercicio completado!</p>
+                                <button id="btn-next-shot" class="btn-generate-session">Siguiente Tiro</button>
+                                <button id="btn-finish-session" class="btn-change-user">Terminar y Calificar</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button id="btn-save-and-exit-logger" style="background-color: var(--secondary-color); color: white; display:none;">Guardar Progreso y Salir</button>
+                <button id="session-stop-btn" style="background-color: var(--danger-color); color: white;">Terminar Sesión</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="session-duration-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Duración de la Sesión</h2>
+                <button class="modal-close-btn">&times;</button>
+            </div>
+            <p>Elige cuánto tiempo quieres practicar hoy.</p>
+            <div class="modal-buttons">
+                <button data-duration="30" style="background-color: var(--accent-color); color: white;">30 min</button>
+                <button data-duration="45" style="background-color: var(--success-color); color: white;">45 min</button>
+                <button data-duration="60" style="background-color: var(--warning-color); color: white;">60 min</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="task-notes-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Notas del Ejercicio</h2>
+                <button class="modal-close-btn">&times;</button>
+            </div>
+            <p id="task-notes-title" style="font-weight: bold;"></p>
+            <p id="task-notes-last-modified" class="note-date" style="margin-top:-10px;"></p>
+            <textarea id="task-notes-textarea" class="diary-textarea" placeholder="Escribe aquí tus notas, sensaciones o recordatorios para este tiro..."></textarea>
+            <div class="modal-buttons">
+                <button id="save-task-note-btn" style="background-color: var(--success-color); color: white;">Guardar Nota</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tooltip"></div>
+    <div id="save-toast">Guardado</div>
+
+    <div class="container" id="main-container">
+        <div class="header-controls">
+            <div class="theme-switch-wrapper">
+                <label class="theme-switch" for="theme-toggle">
+                    <input type="checkbox" id="theme-toggle">
+                    <span class="slider"></span>
+                </label>
+                <span style="margin-left: 8px;">Modo Oscuro</span>
+            </div>
+            <div class="action-buttons">
+                <button id="btn-tutorial" class="btn-tutorial">? Tutorial</button>
+                <button id="btn-my-sessions" class="btn-my-sessions">Mis Sesiones</button>
+                <button id="btn-generate-session" class="btn-generate-session">Generar Sesión de Hoy</button>
+                <button id="btn-shot-of-the-day" class="btn-shot-of-the-day">Tiro del Día</button>
+                <button id="btn-exit-custom-session">Salir de la Sesión</button>
+                <button id="btn-export-profile" class="btn-change-user">Exportar Perfil</button>
+                <button id="btn-change-user" class="btn-change-user">Cambiar Usuario</button>
+                <button id="btn-glossary" class="btn-glossary">Glosario</button>
+                <button id="btn-edit-plan" class="btn-edit">Editar Plan</button>
+                <button id="btn-print" class="btn-print">Imprimir / PDF</button>
+                <button id="btn-reset-current-week" class="btn-reset-current">Reiniciar Semana</button>
+                <button id="btn-reset-all" class="btn-reset-all">Reiniciar Todo</button>
+            </div>
+        </div>
+
+        <h1>Tiro Maestro</h1>
+        <div class="user-welcome-container">
+            <p id="user-welcome-message" class="user-welcome"></p>
+            <div id="player-level-info"></div>
+            <div id="xp-bar-container"><div id="xp-bar"></div></div>
+        </div>
+        <p class="credits">Adaptado por: Juan Miguel Rios Redondo</p>
+        <p class="important-note">Este plan progresa a través de la "Torre de Entrenamiento". Avance a la siguiente semana solo cuando cumpla el <strong>Criterio de Avance</strong>.</p>
+
+        <div id="todays-focus-container" style="display: none;"></div>
+
+        <select id="mobile-nav" class="mobile-nav"></select>
+        <div class="tabs-container" id="tabs-container"></div>
+    </div>
+
+    <input type="file" id="import-file-input" accept=".json" style="display: none;">
+
+    <div id="tutorial-overlay" class="modal-overlay"></div>
+    <div id="tutorial-step-box">
+        <h4 id="tutorial-title"></h4>
+        <p id="tutorial-content"></p>
+        <div class="tutorial-nav">
+            <button id="tutorial-prev">Anterior</button>
+            <span id="tutorial-step-counter"></span>
+            <button id="tutorial-next">Siguiente</button>
+        </div>
+        <button id="tutorial-end" style="width: 100%; margin-top: 10px; background-color: var(--secondary-color); color: white;">Terminar Tutorial</button>
+    </div>
+
+    <script src="./data.js"></script>
+    <script src="./app.js"></script>
+    <script src="./realism.js"></script>
+</body>
+</html>

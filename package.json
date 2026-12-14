@@ -1,0 +1,21 @@
+{
+  "name": "tiro-maestro",
+  "version": "1.0.0",
+  "description": "Tiro Maestro - Plataforma integral de entrenamiento, técnica, exámenes y sistemas de diamantes para billar.",
+  "private": true,
+  "scripts": {
+    "prepare:www": "node scripts/prepare-www.js",
+    "serve": "npx serve -l 3000 .",
+    "apk:init": "npm run prepare:www && npx cap add android",
+    "apk:sync": "npm run prepare:www && npx cap sync android",
+    "apk:open": "npx cap open android",
+    "pdf:compress": "powershell -ExecutionPolicy Bypass -File scripts/compress-pdfs.ps1"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.0",
+    "@capacitor/core": "^6.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.0"
+  }
+}
