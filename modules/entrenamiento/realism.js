@@ -227,9 +227,76 @@
         render();
     }
 
+    function initDiagramFullscreenAndLogger() {
+        function playFeedback(isHit) {
+            try {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;
+                const ctx = new AC();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = isHit ? 'sine' : 'sawtooth';
+                osc.frequency.setValueAtTime(isHit ? 880 : 180, ctx.currentTime);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.18);
+            } catch (e) {}
+        }
+
+        function bindFullscreen(modalId, btnId) {
+            const modal = document.getElementById(modalId);
+            const btn = document.getElementById(btnId);
+            if (!modal || !btn) return;
+
+            function setFull(enable) {
+                modal.classList.toggle('tm-modal-fullscreen', enable);
+                btn.textContent = enable ? '✕ Salir Full' : '⛶ Pantalla Full';
+            }
+
+            btn.addEventListener('click', () => {
+                setFull(!modal.classList.contains('tm-modal-fullscreen'));
+            });
+
+            modal.querySelectorAll('.modal-close-btn').forEach((closeBtn) => {
+                closeBtn.addEventListener('click', () => setFull(false));
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && modal.classList.contains('tm-modal-fullscreen')) {
+                    setFull(false);
+                }
+            });
+        }
+
+        bindFullscreen('pdf-viewer-modal', 'pdf-fullscreen-btn');
+        bindFullscreen('session-modal', 'session-fullscreen-btn');
+
+        // Herramienta Acierto / Fallo rápida dentro del visor de diagramas (#pdf-viewer-modal)
+        const counterEl = document.getElementById('pdf-ql-counter');
+        const hitBtn = document.getElementById('pdf-ql-hit');
+        const missBtn = document.getElementById('pdf-ql-miss');
+        const resetBtn = document.getElementById('pdf-ql-reset');
+        if (counterEl && hitBtn && missBtn && resetBtn) {
+            let hits = 0;
+            let attempts = 0;
+            const update = () => {
+                const pct = attempts > 0 ? ` (${Math.round((hits / attempts) * 100)}%)` : '';
+                counterEl.textContent = `${hits} / ${attempts}${pct}`;
+            };
+            hitBtn.addEventListener('click', () => { hits += 1; attempts += 1; playFeedback(true); update(); });
+            missBtn.addEventListener('click', () => { attempts += 1; playFeedback(false); update(); });
+            resetBtn.addEventListener('click', () => { hits = 0; attempts = 0; update(); });
+            update();
+        }
+    }
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', mount);
+        document.addEventListener('DOMContentLoaded', () => { mount(); initDiagramFullscreenAndLogger(); });
     } else {
         mount();
+        initDiagramFullscreenAndLogger();
     }
 })();

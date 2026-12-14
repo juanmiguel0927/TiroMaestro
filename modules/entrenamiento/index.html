@@ -170,10 +170,22 @@
                 <button id="pdf-prev-page">&lt; Anterior</button>
                 <span id="pdf-page-info">Página <span id="pdf-current-page"></span> de <span id="pdf-total-pages"></span></span>
                 <button id="pdf-next-page">Siguiente &gt;</button>
+                <button id="pdf-fullscreen-btn" type="button" class="tm-fs-toggle-btn">⛶ Pantalla Full</button>
             </div>
             <div id="pdf-canvas-container">
                 <div id="pdf-loader">Cargando diagrama...</div>
                 <canvas id="pdf-canvas"></canvas>
+            </div>
+            <div id="pdf-quick-logger" class="tm-quick-logger-bar">
+                <div class="tm-ql-info">
+                    <span class="tm-ql-label">Práctica rápida:</span>
+                    <strong id="pdf-ql-counter">0 / 0</strong>
+                    <button id="pdf-ql-reset" type="button" class="tm-ql-reset" title="Reiniciar contador">↺</button>
+                </div>
+                <div class="tm-ql-actions">
+                    <button id="pdf-ql-miss" type="button" class="tm-ql-btn tm-ql-miss">✕ Fallo</button>
+                    <button id="pdf-ql-hit" type="button" class="tm-ql-btn tm-ql-hit">✓ Acierto</button>
+                </div>
             </div>
         </div>
     </div>
@@ -245,7 +257,10 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h3 id="session-modal-title">Sesión de Práctica</h3>
-                <button class="modal-close-btn">&times;</button>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <button id="session-fullscreen-btn" type="button" class="tm-fs-toggle-btn">⛶ Pantalla Full</button>
+                    <button class="modal-close-btn">&times;</button>
+                </div>
             </div>
             <div id="session-content-wrapper">
                 <div id="timer-view">

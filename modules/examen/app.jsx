@@ -603,13 +603,151 @@
             const isMultiDrill = drill.isGroup && drill.subDrills;
             const currentData = fullData[drill.id] || {score: 0, attempts: 0};
 
+            const [isDiagramFull, setIsDiagramFull] = useState(false);
+            const [activeSubId, setActiveSubId] = useState(isMultiDrill ? drill.subDrills[0].id : null);
+
+            useEffect(() => {
+                if (isMultiDrill && drill.subDrills.length > 0) {
+                    setActiveSubId(drill.subDrills[0].id);
+                }
+            }, [drill.id]);
+
+            useEffect(() => {
+                const onKey = (e) => { if (e.key === 'Escape' && isDiagramFull) setIsDiagramFull(false); };
+                window.addEventListener('keydown', onKey);
+                return () => window.removeEventListener('keydown', onKey);
+            }, [isDiagramFull]);
+
+            // Cálculo para barra rápida Acierto/Fallo en modo pantalla completa
+            const targetDrill = isMultiDrill
+                ? (drill.subDrills.find(sd => sd.id === activeSubId) || drill.subDrills[0])
+                : drill;
+            const targetSaved = fullData[targetDrill.id] || { score: 0, attempts: 0 };
+            const targetAttempts = Number(targetSaved.attempts) || 0;
+            const targetDefaultScore = targetDrill.scoringType === 'progressive'
+                ? (targetDrill.start_score !== undefined ? targetDrill.start_score : 4)
+                : (targetDrill.scoringType === 'deduction' ? 100 : 0);
+            const targetScore = (targetAttempts === 0 && Number(targetSaved.score) === 0)
+                ? targetDefaultScore
+                : Number(targetSaved.score);
+
+            let targetLimit = 10;
+            if (typeof targetDrill.total_shots === 'object') targetLimit = targetDrill.total_shots[level] || 10;
+            else if (targetDrill.total_shots) targetLimit = targetDrill.total_shots;
+            if (targetDrill.scoringType === 'weighted') targetLimit = 3;
+            if (targetDrill.scoringType === 'deduction') targetLimit = 100;
+            const targetDisabled = targetAttempts >= targetLimit;
+
+            const handleFullHit = () => {
+                if (targetDisabled) return;
+                const newAttempts = targetAttempts + 1;
+                let newScore = targetScore;
+                if (targetDrill.scoringType === 'progressive') {
+                    if (newScore < 7) newScore += 1;
+                } else if (targetDrill.scoringType !== 'deduction') {
+                    newScore += 1;
+                }
+                onUpdateScore(targetDrill.id, newScore, newAttempts);
+                playSound('hit');
+            };
+
+            const handleFullMiss = () => {
+                if (targetDisabled) return;
+                const newAttempts = targetAttempts + 1;
+                let newScore = targetScore;
+                if (targetDrill.scoringType === 'progressive') {
+                    if (newScore > 1) newScore -= 1;
+                } else if (targetDrill.scoringType === 'deduction') {
+                    newScore -= 1;
+                }
+                onUpdateScore(targetDrill.id, newScore, newAttempts);
+                playSound('miss');
+            };
+
+            const handleFullReset = () => {
+                onUpdateScore(targetDrill.id, targetDefaultScore, 0);
+            };
+
             return (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-0 md:p-4 modal-overlay animate-in-fade">
-                    <div className="bg-slate-900 w-full h-full md:h-[95vh] md:rounded-3xl md:shadow-2xl flex flex-col md:flex-row relative animate-in-zoom border border-slate-700 overflow-hidden">
-                        <div className="w-full h-1/2 md:h-full md:w-7/12 bg-slate-800 relative flex flex-col border-b md:border-b-0 md:border-r border-slate-700">
-                             <div className="absolute top-4 right-4 z-50 md:hidden"><button onClick={onClose} className="bg-black/50 text-white p-2 rounded-full backdrop-blur-sm"><X size={24} /></button></div>
-                             <PdfViewer page={pdfPage} />
+                    <div className={`bg-slate-900 w-full h-full ${isDiagramFull ? 'fixed inset-0 z-[70] rounded-none border-none' : 'md:h-[95vh] md:rounded-3xl md:shadow-2xl border border-slate-700'} flex flex-col md:flex-row relative animate-in-zoom overflow-hidden`}>
+                        <div className={`${isDiagramFull ? 'w-full h-full' : 'w-full h-1/2 md:h-full md:w-7/12 border-b md:border-b-0 md:border-r border-slate-700'} bg-slate-800 relative flex flex-col`}>
+                             {/* Botón Pantalla Completa del Diagrama */}
+                             <div className="absolute top-3 left-3 z-50 flex items-center gap-2">
+                                 <button
+                                     type="button"
+                                     onClick={() => setIsDiagramFull(f => !f)}
+                                     className="bg-slate-900/85 hover:bg-slate-800 text-white border border-slate-600 px-3 py-1.5 rounded-full text-xs font-bold shadow-lg backdrop-blur-sm flex items-center gap-1.5 transition"
+                                     title={isDiagramFull ? 'Salir de pantalla completa' : 'Ver diagrama a pantalla completa'}
+                                 >
+                                     <span>{isDiagramFull ? '✕ Salir Full' : '⛶ Pantalla Full'}</span>
+                                 </button>
+                             </div>
+
+                             <div className={`absolute top-3 right-3 z-50 ${isDiagramFull ? '' : 'md:hidden'}`}>
+                                 <button onClick={onClose} className="bg-black/60 hover:bg-black/80 text-white p-2 rounded-full backdrop-blur-sm"><X size={22} /></button>
+                             </div>
+
+                             <div className={`flex-1 min-h-0 ${isDiagramFull ? 'pb-24' : ''}`}>
+                                 <PdfViewer page={pdfPage} />
+                             </div>
+
+                             {/* Barra flotante de Acierto / Fallo en Pantalla Completa */}
+                             {isDiagramFull && (
+                                 <div className="absolute bottom-0 left-0 right-0 z-50 bg-slate-900/95 border-t border-slate-700 backdrop-blur-md px-3 py-2.5 sm:px-5 shadow-2xl">
+                                     <div className="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                                         <div className="flex items-center gap-2 min-w-0">
+                                             {isMultiDrill ? (
+                                                 <select
+                                                     value={targetDrill.id}
+                                                     onChange={(e) => setActiveSubId(e.target.value)}
+                                                     className="bg-slate-800 text-white text-xs font-bold rounded-lg px-2 py-1.5 border border-slate-600 max-w-[160px]"
+                                                 >
+                                                     {drill.subDrills.map(sd => (
+                                                         <option key={sd.id} value={sd.id}>{sd.name}</option>
+                                                     ))}
+                                                 </select>
+                                             ) : (
+                                                 <span className="text-xs font-bold text-cyan-300 truncate max-w-[140px] sm:max-w-[200px]">{drill.id} - {drill.name}</span>
+                                             )}
+                                             <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs sm:text-sm font-black text-white whitespace-nowrap">
+                                                 {targetAttempts}/{targetLimit} • <span className="text-emerald-400">{targetScore} pts</span>
+                                             </span>
+                                             <button type="button" onClick={handleFullReset} className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300" title="Reiniciar contador">
+                                                 <RotateCcw size={15} />
+                                             </button>
+                                         </div>
+                                         <div className="flex items-center gap-2 flex-1 sm:flex-none justify-end">
+                                             <button
+                                                 type="button"
+                                                 onClick={handleFullMiss}
+                                                 disabled={targetDisabled}
+                                                 className="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white font-black text-xs sm:text-sm shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5"
+                                             >
+                                                 <X size={16} strokeWidth={3} /> Fallo
+                                             </button>
+                                             <button
+                                                 type="button"
+                                                 onClick={handleFullHit}
+                                                 disabled={targetDisabled}
+                                                 className="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl bg-green-600 hover:bg-green-500 disabled:opacity-40 text-white font-black text-xs sm:text-sm shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5"
+                                             >
+                                                 <Check size={16} strokeWidth={3} /> Acierto
+                                             </button>
+                                             <button
+                                                 type="button"
+                                                 onClick={() => { setIsDiagramFull(false); onNextDrill(); }}
+                                                 className="px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg whitespace-nowrap"
+                                                 title={isLastDrill ? 'Guardar y Salir' : 'Siguiente'}
+                                             >
+                                                 {isLastDrill ? 'Fin' : 'Sig. →'}
+                                             </button>
+                                         </div>
+                                     </div>
+                                 </div>
+                             )}
                         </div>
+                        {!isDiagramFull && (
                         <div className="w-full h-1/2 md:h-full md:w-5/12 bg-slate-900 flex flex-col relative z-20 overflow-y-auto">
                             <div className="absolute top-4 right-4 hidden md:block z-50"><button onClick={onClose} className="text-gray-400 hover:text-white p-2 rounded-full hover:bg-slate-800 transition"><X size={24} /></button></div>
                             {isMultiDrill ? (
@@ -623,9 +761,10 @@
                                     <button onClick={onNextDrill} className="w-full mt-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg uppercase text-sm flex justify-center gap-2">{isLastDrill ? "Guardar y Salir" : "Siguiente Página"} {!isLastDrill && <ChevronRight size={18} />}</button>
                                 </div>
                             ) : (
-                                <UnifiedScoringPanel key={drill.id} drill={drill} savedData={currentData} onUpdateData={(s, a) => onUpdateScore(drill.id, s, a)} onClose={onClose} onNext={onNextDrill} isLast={isLastDrill} level={level} onClose={onClose} note={notes[`${examId}-${drill.id}`]} onSaveNote={(txt) => saveNote(examId, drill.id, txt)} />
+                                <UnifiedScoringPanel key={`${drill.id}-${targetAttempts}-${targetScore}`} drill={drill} savedData={currentData} onUpdateData={(s, a) => onUpdateScore(drill.id, s, a)} onClose={onClose} onNext={onNextDrill} isLast={isLastDrill} level={level} note={notes[`${examId}-${drill.id}`]} onSaveNote={(txt) => saveNote(examId, drill.id, txt)} />
                             )}
                         </div>
+                        )}
                     </div>
                 </div>
             );
