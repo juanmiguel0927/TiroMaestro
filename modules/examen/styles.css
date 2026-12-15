@@ -62,3 +62,16 @@
         @media (max-width: 640px) {
             body { padding-bottom: env(safe-area-inset-bottom); }
         }
+        .tm-exam-full-pdf .pdf-scroll-container {
+            align-items: center;
+            padding: 8px;
+        }
+        .tm-exam-full-pdf .pdf-canvas {
+            max-height: 100%;
+            width: auto !important;
+            max-width: 100% !important;
+            object-fit: contain;
+        }
+        .tm-exam-full-bar {
+            padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+        }

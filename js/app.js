@@ -363,6 +363,12 @@
         if (!data || typeof data !== 'object') return;
         if (data.type === 'tiro-maestro:navigate' && data.moduleId) {
             abrirModulo(data.moduleId);
+        } else if (data.type === 'tiro-maestro:immersive') {
+            if (data.active) {
+                alternarPantallaCompleta();
+            } else {
+                salirPantallaCompleta();
+            }
         }
     });
 

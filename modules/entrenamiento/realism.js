@@ -254,6 +254,9 @@
             function setFull(enable) {
                 modal.classList.toggle('tm-modal-fullscreen', enable);
                 btn.textContent = enable ? '✕ Salir Full' : '⛶ Pantalla Full';
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: 'tiro-maestro:immersive', active: enable }, '*');
+                }
             }
 
             btn.addEventListener('click', () => {

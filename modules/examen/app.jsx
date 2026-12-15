@@ -613,9 +613,17 @@
             }, [drill.id]);
 
             useEffect(() => {
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: 'tiro-maestro:immersive', active: isDiagramFull }, '*');
+                }
                 const onKey = (e) => { if (e.key === 'Escape' && isDiagramFull) setIsDiagramFull(false); };
                 window.addEventListener('keydown', onKey);
-                return () => window.removeEventListener('keydown', onKey);
+                return () => {
+                    window.removeEventListener('keydown', onKey);
+                    if (isDiagramFull && window.parent && window.parent !== window) {
+                        window.parent.postMessage({ type: 'tiro-maestro:immersive', active: false }, '*');
+                    }
+                };
             }, [isDiagramFull]);
 
             // Cálculo para barra rápida Acierto/Fallo en modo pantalla completa
@@ -688,41 +696,43 @@
                                  <button onClick={onClose} className="bg-black/60 hover:bg-black/80 text-white p-2 rounded-full backdrop-blur-sm"><X size={22} /></button>
                              </div>
 
-                             <div className={`flex-1 min-h-0 ${isDiagramFull ? 'pb-24' : ''}`}>
+                             <div className={`flex-1 min-h-0 ${isDiagramFull ? 'tm-exam-full-pdf' : ''}`}>
                                  <PdfViewer page={pdfPage} />
                              </div>
 
-                             {/* Barra flotante de Acierto / Fallo en Pantalla Completa */}
+                             {/* Barra flotante de Acierto / Fallo en Pantalla Completa (adaptable a móvil, tablet y PC) */}
                              {isDiagramFull && (
-                                 <div className="absolute bottom-0 left-0 right-0 z-50 bg-slate-900/95 border-t border-slate-700 backdrop-blur-md px-3 py-2.5 sm:px-5 shadow-2xl">
-                                     <div className="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-2">
-                                         <div className="flex items-center gap-2 min-w-0">
+                                 <div className="tm-exam-full-bar bg-slate-900/95 border-t border-slate-700 backdrop-blur-md px-2.5 py-2 sm:px-5 sm:py-2.5 shadow-2xl shrink-0">
+                                     <div className="max-w-4xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                         <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
                                              {isMultiDrill ? (
                                                  <select
                                                      value={targetDrill.id}
                                                      onChange={(e) => setActiveSubId(e.target.value)}
-                                                     className="bg-slate-800 text-white text-xs font-bold rounded-lg px-2 py-1.5 border border-slate-600 max-w-[160px]"
+                                                     className="bg-slate-800 text-white text-xs font-bold rounded-lg px-2 py-1.5 border border-slate-600 max-w-[165px]"
                                                  >
                                                      {drill.subDrills.map(sd => (
                                                          <option key={sd.id} value={sd.id}>{sd.name}</option>
                                                      ))}
                                                  </select>
                                              ) : (
-                                                 <span className="text-xs font-bold text-cyan-300 truncate max-w-[140px] sm:max-w-[200px]">{drill.id} - {drill.name}</span>
+                                                 <span className="text-xs font-bold text-cyan-300 truncate max-w-[140px] sm:max-w-[220px]">{drill.id} - {drill.name}</span>
                                              )}
-                                             <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs sm:text-sm font-black text-white whitespace-nowrap">
-                                                 {targetAttempts}/{targetLimit} • <span className="text-emerald-400">{targetScore} pts</span>
-                                             </span>
-                                             <button type="button" onClick={handleFullReset} className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300" title="Reiniciar contador">
-                                                 <RotateCcw size={15} />
-                                             </button>
+                                             <div className="flex items-center gap-1.5">
+                                                 <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs sm:text-sm font-black text-white whitespace-nowrap">
+                                                     {targetAttempts}/{targetLimit} • <span className="text-emerald-400">{targetScore} pts</span>
+                                                 </span>
+                                                 <button type="button" onClick={handleFullReset} className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300" title="Reiniciar contador">
+                                                     <RotateCcw size={15} />
+                                                 </button>
+                                             </div>
                                          </div>
-                                         <div className="flex items-center gap-2 flex-1 sm:flex-none justify-end">
+                                         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                                              <button
                                                  type="button"
                                                  onClick={handleFullMiss}
                                                  disabled={targetDisabled}
-                                                 className="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white font-black text-xs sm:text-sm shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5"
+                                                 className="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white font-black text-xs sm:text-sm shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5 min-h-[44px]"
                                              >
                                                  <X size={16} strokeWidth={3} /> Fallo
                                              </button>
@@ -730,14 +740,14 @@
                                                  type="button"
                                                  onClick={handleFullHit}
                                                  disabled={targetDisabled}
-                                                 className="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl bg-green-600 hover:bg-green-500 disabled:opacity-40 text-white font-black text-xs sm:text-sm shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5"
+                                                 className="flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl bg-green-600 hover:bg-green-500 disabled:opacity-40 text-white font-black text-xs sm:text-sm shadow-lg active:scale-95 transition flex items-center justify-center gap-1.5 min-h-[44px]"
                                              >
                                                  <Check size={16} strokeWidth={3} /> Acierto
                                              </button>
                                              <button
                                                  type="button"
                                                  onClick={() => { setIsDiagramFull(false); onNextDrill(); }}
-                                                 className="px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg whitespace-nowrap"
+                                                 className="px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg whitespace-nowrap min-h-[44px]"
                                                  title={isLastDrill ? 'Guardar y Salir' : 'Siguiente'}
                                              >
                                                  {isLastDrill ? 'Fin' : 'Sig. →'}
