@@ -1,6 +1,6 @@
 /* ==========================================
    TIRO MAESTRO - MODO REALISMO: HERRAMIENTAS (BANDAS)
-   Escala Real (7/8/9ft), Bola Fantasma (Fracciones + Squirt/Throw) y Shape Zones.
+   Escala Real (7/8/9ft), Bola Fantasma 3D Realista (Todas las Fracciones) y Shape Zones.
    ========================================== */
 
 (function () {
@@ -10,22 +10,91 @@
         '7ft': { name: 'Mesa 7 pies (Bar Box)', playArea: '198 x 99 cm', diamond: '22.2 cm', pocket: '11.8 cm (4.65")' }
     };
 
+    // Todas las fracciones estándar de billar (ángulo real = arcsin(1 - fracción))
     const FRACTIONS = [
-        { id: '1', label: 'Bola Llena (1/1)', angle: 0, offsetPct: 0, desc: 'Contacto recto central. 0° de corte.' },
-        { id: '3/4', label: '3/4 de Bola', angle: 14.5, offsetPct: 25, desc: 'Corte fino (~14.5°). Apunta al borde interno.' },
-        { id: '1/2', label: '1/2 Bola', angle: 30, offsetPct: 50, desc: 'Referencia clásica (30°). El centro apunta al borde de la objetivo.' },
-        { id: '1/4', label: '1/4 de Bola', angle: 48.6, offsetPct: 75, desc: 'Corte pronunciado (~48.6°). Controla velocidad para reducir throw.' },
-        { id: '1/8', label: '1/8 de Bola (Fino)', angle: 61, offsetPct: 87.5, desc: 'Corte muy fino (~61°). Requiere puntería exacta de bola fantasma.' }
+        { id: '1/1', overlap: 1.000, angle: 0.0,  label: 'Bola Llena (1/1)', desc: 'Impacto 100% frontal. La bola objetivo viaja recta (0°).' },
+        { id: '7/8', overlap: 0.875, angle: 7.2,  label: '7/8 de Bola',      desc: 'Corte muy sutil (~7.2°). Superposición del 87.5%.' },
+        { id: '3/4', overlap: 0.750, angle: 14.5, label: '3/4 de Bola',      desc: 'Corte suave (~14.5°). Apunta al borde interno del cuarto exterior.' },
+        { id: '5/8', overlap: 0.625, angle: 22.0, label: '5/8 de Bola',      desc: 'Corte intermedio-suave (~22°). Muy común en tiros de posición.' },
+        { id: '1/2', overlap: 0.500, angle: 30.0, label: '1/2 Bola',         desc: 'Referencia maestra (30°). El centro de la blanca apunta exacto al borde de la objetivo.' },
+        { id: '3/8', overlap: 0.375, angle: 38.7, label: '3/8 de Bola',      desc: 'Corte medio-fino (~38.7°). Exige buena precisión de centro de visión.' },
+        { id: '1/4', overlap: 0.250, angle: 48.6, label: '1/4 de Bola',      desc: 'Corte fino (~48.6°). Controla la velocidad para minimizar el throw.' },
+        { id: '1/8', overlap: 0.125, angle: 61.0, label: '1/8 de Bola',      desc: 'Corte extremo (~61°). Solo roza el borde exterior de la bola objetivo.' }
     ];
+
+    function draw3DSphere(ctx, x, y, r, baseColor, highlightColor, isGhost, numberText) {
+        ctx.save();
+        if (isGhost) {
+            ctx.globalAlpha = 0.52;
+            const g = ctx.createRadialGradient(x - r * 0.32, y - r * 0.32, r * 0.08, x, y, r);
+            g.addColorStop(0, '#ffffff');
+            g.addColorStop(0.55, 'rgba(224, 242, 254, 0.75)');
+            g.addColorStop(1, 'rgba(56, 189, 248, 0.35)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.globalAlpha = 0.92;
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = Math.max(1.5, r * 0.06);
+            ctx.setLineDash([5, 4]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Punto central de puntería de la bola fantasma
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(x, y, Math.max(3, r * 0.12), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            return;
+        }
+
+        // Sombra de contacto sobre el paño
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(x + r * 0.12, y + r * 0.92, r * 0.95, r * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Esfera 3D con gradiente de luz superior izquierda
+        const grad = ctx.createRadialGradient(x - r * 0.35, y - r * 0.38, r * 0.08, x, y, r);
+        grad.addColorStop(0, highlightColor);
+        grad.addColorStop(0.35, baseColor);
+        grad.addColorStop(1, '#09090b');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Número de bola (si aplica)
+        if (numberText) {
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.arc(x, y - r * 0.05, r * 0.38, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.font = `900 ${Math.max(10, Math.round(r * 0.48))}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(numberText, x, y - r * 0.03);
+        }
+
+        // Brillo especular
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.beginPath();
+        ctx.ellipse(x - r * 0.34, y - r * 0.38, r * 0.22, r * 0.12, -0.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
 
     function mount() {
         const nav = document.querySelector('.main-system-nav');
         if (!nav || document.getElementById('app4-wrapper')) return;
 
-        // 1. Agregar botón en la barra superior de Bandas
         const navBtn = document.createElement('button');
         navBtn.type = 'button';
-        navBtn.textContent = '🎯 Guía Pro (Escala & Bola Fantasma)';
+        navBtn.textContent = '🎯 Guía Pro 3D (Bola Fantasma & Escala)';
         navBtn.addEventListener('click', (e) => {
             if (typeof window.switchMainApp === 'function') {
                 window.switchMainApp(e, 'app4');
@@ -33,61 +102,112 @@
         });
         nav.appendChild(navBtn);
 
-        // 2. Crear contenedor #app4-wrapper
         const wrapper = document.createElement('div');
         wrapper.id = 'app4-wrapper';
         wrapper.className = 'app-container';
-        wrapper.style.cssText = 'flex-direction:column; align-items:center; width:100%; padding:16px; background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%); color:#f8fafc; box-sizing:border-box;';
+        wrapper.style.cssText = 'flex-direction:column; align-items:center; width:100%; padding:14px; background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%); color:#f8fafc; box-sizing:border-box;';
 
         wrapper.innerHTML = `
-            <div style="width:100%; max-width:1100px; display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px;">
+            <div style="width:100%; max-width:1180px; display:flex; flex-direction:column; gap:16px;">
 
-                <!-- 1. Escala Real y Regla 10 cm -->
-                <div style="background:rgba(30,41,59,0.9); border:1px solid #334155; border-radius:14px; padding:18px;">
-                    <h2 style="margin:0 0 10px; font-size:18px; color:#facc15;">📏 Escala Real de Mesa</h2>
-                    <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:6px; font-weight:700;">SELECCIONA TU MESA:</label>
-                    <select id="tm-br-table" style="width:100%; padding:10px; border-radius:8px; background:#0f172a; color:#fff; border:1px solid #475569; font-weight:700; margin-bottom:12px;">
-                        <option value="9ft">Mesa 9 pies (Torneo WPA)</option>
-                        <option value="8ft">Mesa 8 pies (Estándar)</option>
-                        <option value="7ft">Mesa 7 pies (Bar Box)</option>
-                    </select>
-                    <div id="tm-br-specs" style="font-size:13px; line-height:1.7; background:#0f172a; padding:12px; border-radius:10px; border:1px solid #334155; margin-bottom:12px;"></div>
-                    <div style="background:#ffffff; color:#0f172a; padding:12px; border-radius:10px; text-align:center;">
-                        <p style="margin:0 0 6px; font-size:11px; font-weight:800; text-transform:uppercase;">Regla de Verificación de Impresión (10 cm / 100 mm)</p>
-                        <div style="width:10cm; max-width:100%; height:18px; margin:0 auto; border:2px solid #0f172a; background:repeating-linear-gradient(90deg,#0f172a 0,#0f172a 1px,transparent 1px,transparent 1cm); position:relative;"></div>
-                        <p style="margin:6px 0 0; font-size:10px; color:#475569;">Al imprimir tus plantillas al 100%, esta barra debe medir exactamente 10 cm.</p>
+                <!-- BLOQUE PRINCIPAL: SIMULADOR 3D DE BOLA FANTASMA Y TODAS LAS FRACCIONES -->
+                <div style="background:rgba(30,41,59,0.94); border:1px solid #38bdf8; border-radius:16px; padding:16px; box-shadow:0 16px 35px rgba(0,0,0,0.4);">
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;">
+                        <div>
+                            <h2 style="margin:0; font-size:20px; color:#38bdf8;">👻 Simulador 3D de Bola Fantasma y Fracciones</h2>
+                            <p style="margin:2px 0 0; font-size:12px; color:#94a3b8;">Reconoce en perspectiva real 3D la proporción exacta de solapamiento que ves desde el taco.</p>
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                            <button type="button" id="tm-br-dir-btn" style="padding:7px 12px; border-radius:8px; border:1px solid #38bdf8; background:#0f172a; color:#e0f2fe; font-weight:700; cursor:pointer; font-size:12px;">⇄ Corte: Derecha</button>
+                            <select id="tm-br-cam-height" style="padding:7px 10px; border-radius:8px; background:#0f172a; color:#fff; border:1px solid #475569; font-size:12px; font-weight:600;">
+                                <option value="low">Vista 3D: Postura Baja (Pro)</option>
+                                <option value="mid" selected>Vista 3D: Postura Media</option>
+                                <option value="high">Vista 3D: Elevada</option>
+                            </select>
+                            <select id="tm-br-spin" style="padding:7px 10px; border-radius:8px; background:#0f172a; color:#fff; border:1px solid #475569; font-size:12px; font-weight:600;">
+                                <option value="none">Efecto: Centro (Sin efecto)</option>
+                                <option value="outside">Outside English (Reduce Throw)</option>
+                                <option value="inside">Inside English (Aumenta Throw)</option>
+                            </select>
+                        </div>
                     </div>
+
+                    <!-- Botones de TODAS las fracciones + slider continuo -->
+                    <div id="tm-br-fracs" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;"></div>
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:12px; background:#0f172a; padding:8px 12px; border-radius:10px; border:1px solid #334155; font-size:12px;">
+                        <label style="display:flex; align-items:center; gap:8px; flex:1; min-width:210px; font-weight:700; color:#facc15;">
+                            Ángulo exacto: <span id="tm-br-angle-val">30.0°</span>
+                            <input id="tm-br-angle-slider" type="range" min="0" max="75" step="0.5" value="30" style="flex:1; accent-color:#38bdf8;">
+                        </label>
+                        <span id="tm-br-overlap-pill" style="padding:4px 10px; border-radius:999px; background:#1e293b; border:1px solid #38bdf8; color:#38bdf8; font-weight:800;">Solapamiento: 50% (1/2 bola)</span>
+                    </div>
+
+                    <!-- Vista 3D POV + Vista 2D Superior sincronizadas -->
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:12px; align-items:stretch;">
+                        <div style="background:#071f12; border:4px solid #4a2e15; border-radius:12px; overflow:hidden; display:flex; flex-direction:column;">
+                            <div style="background:rgba(15,23,42,0.85); padding:5px 10px; font-size:11px; font-weight:700; color:#34d399; display:flex; justify-content:space-between;">
+                                <span>🎥 Perspectiva 3D Real (Lo que ves desde el taco)</span>
+                                <span id="tm-br-3d-tag">1/2 Bola</span>
+                            </div>
+                            <canvas id="tm-br-3d-canvas" width="640" height="360" style="width:100%; height:auto; display:block;"></canvas>
+                        </div>
+
+                        <div style="background:#0b6623; border:4px solid #4a2e15; border-radius:12px; overflow:hidden; display:flex; flex-direction:column;">
+                            <div style="background:rgba(15,23,42,0.85); padding:5px 10px; font-size:11px; font-weight:700; color:#facc15; display:flex; justify-content:space-between;">
+                                <span>📐 Vista Superior 2D (Geometría de contacto)</span>
+                                <span id="tm-br-2d-tag">30.0°</span>
+                            </div>
+                            <div style="flex:1; display:flex; align-items:center; justify-content:center; padding:8px;">
+                                <svg id="tm-br-ghost-svg" viewBox="0 0 340 220" style="width:100%; max-width:340px; height:auto; display:block;"></svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p id="tm-br-ghost-info" style="margin:10px 0 0; font-size:12.5px; color:#e2e8f0; line-height:1.5; background:#0f172a; padding:10px 12px; border-radius:10px; border-left:4px solid #38bdf8;"></p>
                 </div>
 
-                <!-- 2. Simulador de Bola Fantasma + Squirt/Throw -->
-                <div style="background:rgba(30,41,59,0.9); border:1px solid #334155; border-radius:14px; padding:18px;">
-                    <h2 style="margin:0 0 10px; font-size:18px; color:#38bdf8;">👻 Bola Fantasma y Fracciones</h2>
-                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;" id="tm-br-fracs"></div>
-                    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; font-size:12px;">
-                        <span>Efecto lateral (Squirt/Throw):</span>
-                        <select id="tm-br-spin" style="padding:6px 8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #475569;">
-                            <option value="none">Sin efecto (Centro)</option>
-                            <option value="outside">Outside English (Reduce Throw)</option>
-                            <option value="inside">Inside English (Aumenta Throw)</option>
+                <!-- BLOQUE INFERIOR: ESCALA REAL + SHAPE ZONES -->
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px;">
+                    <div style="background:rgba(30,41,59,0.9); border:1px solid #334155; border-radius:14px; padding:16px;">
+                        <h2 style="margin:0 0 10px; font-size:17px; color:#facc15;">📏 Escala Real de Mesa</h2>
+                        <select id="tm-br-table" style="width:100%; padding:9px; border-radius:8px; background:#0f172a; color:#fff; border:1px solid #475569; font-weight:700; margin-bottom:10px;">
+                            <option value="9ft">Mesa 9 pies (Torneo WPA)</option>
+                            <option value="8ft">Mesa 8 pies (Estándar)</option>
+                            <option value="7ft">Mesa 7 pies (Bar Box)</option>
                         </select>
+                        <div id="tm-br-specs" style="font-size:12.5px; line-height:1.65; background:#0f172a; padding:10px; border-radius:10px; border:1px solid #334155; margin-bottom:10px;"></div>
+                        <div style="background:#ffffff; color:#0f172a; padding:10px; border-radius:10px; text-align:center;">
+                            <p style="margin:0 0 5px; font-size:11px; font-weight:800; text-transform:uppercase;">Regla de Verificación 10 cm (100 mm)</p>
+                            <div style="width:10cm; max-width:100%; height:16px; margin:0 auto; border:2px solid #0f172a; background:repeating-linear-gradient(90deg,#0f172a 0,#0f172a 1px,transparent 1px,transparent 1cm);"></div>
+                        </div>
                     </div>
-                    <div style="background:#0b6623; border:4px solid #4a2e15; border-radius:12px; padding:10px; text-align:center;">
-                        <svg id="tm-br-ghost-svg" viewBox="0 0 320 180" style="width:100%; max-width:320px; height:auto; display:block; margin:0 auto;"></svg>
-                    </div>
-                    <p id="tm-br-ghost-info" style="margin:10px 0 0; font-size:12px; color:#cbd5e1; line-height:1.45;"></p>
-                </div>
 
-                <!-- 3. Zonas de Posición Reales (Shape Zones) -->
-                <div style="background:rgba(30,41,59,0.9); border:1px solid #334155; border-radius:14px; padding:18px;">
-                    <h2 style="margin:0 0 10px; font-size:18px; color:#34d399;">🎯 Zonas de Posición (Shape Zones)</h2>
-                    <div style="display:flex; gap:8px; margin-bottom:10px;">
-                        <button type="button" id="tm-br-side-good" style="flex:1; padding:8px; border-radius:8px; border:1px solid #10b981; background:#065f46; color:#fff; font-weight:700; cursor:pointer; font-size:12px;">Lado Natural (Ideal)</button>
-                        <button type="button" id="tm-br-side-bad" style="flex:1; padding:8px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#cbd5e1; font-weight:700; cursor:pointer; font-size:12px;">Lado Incorrecto</button>
+                    <div style="background:rgba(30,41,59,0.92); border:1px solid #10b981; border-radius:14px; padding:16px;">
+                        <h2 style="margin:0 0 6px; font-size:18px; color:#34d399;">🎯 Zonas de Posición (Shape Zones)</h2>
+                        <p style="margin:0 0 10px; font-size:12px; color:#cbd5e1; line-height:1.45; background:#0f172a; padding:8px 10px; border-radius:8px; border-left:3px solid #34d399;">
+                            <strong>¿Qué es y para qué sirve?</strong> En vez de intentar frenar la bola blanca en un punto exacto, apuntas a una <strong>zona amplia</strong> que te deja ángulo fácil hacia la siguiente bola (<strong>🟡 2</strong>) y salida natural hacia la tercera (<strong>🔵 3</strong>).
+                        </p>
+                        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                            <button type="button" id="tm-br-side-good" style="flex:1; min-width:95px; padding:7px 8px; border-radius:8px; border:1px solid #10b981; background:#065f46; color:#fff; font-weight:700; cursor:pointer; font-size:11.5px;">✅ Zona Verde (Ideal)</button>
+                            <button type="button" id="tm-br-side-mid" style="flex:1; min-width:95px; padding:7px 8px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#cbd5e1; font-weight:700; cursor:pointer; font-size:11.5px;">⚠️ Zona Amarilla</button>
+                            <button type="button" id="tm-br-side-bad" style="flex:1; min-width:95px; padding:7px 8px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#cbd5e1; font-weight:700; cursor:pointer; font-size:11.5px;">❌ Lado Incorrecto</button>
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; font-size:11.5px;">
+                            <label style="display:flex; align-items:center; gap:6px; color:#facc15; font-weight:700; flex:1;">
+                                Fuerza del tiro:
+                                <select id="tm-br-zone-speed" style="padding:5px 8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #475569; font-size:11.5px;">
+                                    <option value="soft">Suave (Corta)</option>
+                                    <option value="ideal" selected>Exacta (Media)</option>
+                                    <option value="hard">Fuerte (Larga)</option>
+                                </select>
+                            </label>
+                            <button type="button" id="tm-br-zone-play" style="padding:6px 12px; border-radius:8px; border:1px solid #38bdf8; background:#0284c7; color:#fff; font-weight:800; cursor:pointer; font-size:11.5px;">▶ Simular Tiro</button>
+                        </div>
+                        <div style="background:#0b6623; border:5px solid #4a2e15; border-radius:12px; padding:6px;">
+                            <canvas id="tm-br-zone-canvas" width="520" height="270" style="width:100%; height:auto; display:block; border-radius:6px;"></canvas>
+                        </div>
+                        <div id="tm-br-zone-info" style="margin:8px 0 0; font-size:12px; color:#e2e8f0; line-height:1.5; background:#0f172a; padding:9px 11px; border-radius:8px; border-left:3px solid #facc15;"></div>
                     </div>
-                    <div style="background:#0b6623; border:4px solid #4a2e15; border-radius:12px; padding:10px;">
-                        <svg id="tm-br-zone-svg" viewBox="0 0 320 170" style="width:100%; height:auto; display:block;"></svg>
-                    </div>
-                    <p id="tm-br-zone-info" style="margin:10px 0 0; font-size:12px; color:#cbd5e1; line-height:1.45;"></p>
                 </div>
 
             </div>
@@ -95,20 +215,45 @@
 
         document.body.appendChild(wrapper);
 
-        let activeFrac = FRACTIONS[2]; // 1/2 bola por defecto
+        let currentAngle = 30.0;
+        let cutDir = 1; // +1 = corte a la derecha, -1 = corte a la izquierda
         let activeSpin = 'none';
+        let camHeight = 'mid';
         let zoneMode = 'good';
 
         const elTable = document.getElementById('tm-br-table');
         const elSpecs = document.getElementById('tm-br-specs');
         const elFracs = document.getElementById('tm-br-fracs');
+        const elAngleSlider = document.getElementById('tm-br-angle-slider');
+        const elAngleVal = document.getElementById('tm-br-angle-val');
+        const elOverlapPill = document.getElementById('tm-br-overlap-pill');
+        const elDirBtn = document.getElementById('tm-br-dir-btn');
+        const elCamHeight = document.getElementById('tm-br-cam-height');
         const elSpin = document.getElementById('tm-br-spin');
+        const el3DCanvas = document.getElementById('tm-br-3d-canvas');
+        const el3DTag = document.getElementById('tm-br-3d-tag');
+        const el2DTag = document.getElementById('tm-br-2d-tag');
         const elGhostSvg = document.getElementById('tm-br-ghost-svg');
         const elGhostInfo = document.getElementById('tm-br-ghost-info');
-        const elZoneSvg = document.getElementById('tm-br-zone-svg');
+        const elZoneCanvas = document.getElementById('tm-br-zone-canvas');
         const elZoneInfo = document.getElementById('tm-br-zone-info');
+        const elZoneSpeed = document.getElementById('tm-br-zone-speed');
+        const btnZonePlay = document.getElementById('tm-br-zone-play');
         const btnGood = document.getElementById('tm-br-side-good');
+        const btnMid = document.getElementById('tm-br-side-mid');
         const btnBad = document.getElementById('tm-br-side-bad');
+        let zoneAnimId = null;
+        let zoneSpeed = 'ideal';
+
+        function findNearestFraction(angle) {
+            let best = FRACTIONS[0];
+            let minDiff = Infinity;
+            FRACTIONS.forEach((f) => {
+                const diff = Math.abs(f.angle - angle);
+                if (diff < minDiff) { minDiff = diff; best = f; }
+            });
+            return { frac: best, exact: minDiff <= 1.2 };
+        }
 
         function renderSpecs() {
             const sp = TABLE_SPECS[elTable.value];
@@ -121,83 +266,413 @@
             `;
         }
 
-        function renderGhost() {
+        function render3DScene() {
+            const ctx = el3DCanvas.getContext('2d');
+            const W = el3DCanvas.width;
+            const H = el3DCanvas.height;
+            ctx.clearRect(0, 0, W, H);
+
+            const horizonY = camHeight === 'low' ? H * 0.30 : (camHeight === 'mid' ? H * 0.22 : H * 0.14);
+
+            // Fondo sala oscura superior
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+            bgGrad.addColorStop(0, '#020617');
+            bgGrad.addColorStop(1, '#1e293b');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, W, horizonY);
+
+            // Banda del fondo (madera + tronera)
+            ctx.fillStyle = '#4a2e15';
+            ctx.fillRect(0, horizonY - 14, W, 18);
+            ctx.fillStyle = '#064e3b';
+            ctx.fillRect(0, horizonY + 4, W, 8);
+
+            // Paño 3D en perspectiva
+            const feltGrad = ctx.createLinearGradient(0, horizonY + 12, 0, H);
+            feltGrad.addColorStop(0, '#065f46');
+            feltGrad.addColorStop(0.55, '#0b6623');
+            feltGrad.addColorStop(1, '#043d18');
+            ctx.fillStyle = feltGrad;
+            ctx.fillRect(0, horizonY + 12, W, H - horizonY - 12);
+
+            // Cuadrícula de perspectiva sobre el paño
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+            ctx.lineWidth = 1;
+            const vpX = W / 2;
+            for (let i = -5; i <= 5; i++) {
+                ctx.beginPath();
+                ctx.moveTo(vpX + i * 32, horizonY + 12);
+                ctx.lineTo(vpX + i * 165, H);
+                ctx.stroke();
+            }
+            for (let j = 1; j <= 6; j++) {
+                const t = Math.pow(j / 6, 1.5);
+                const y = horizonY + 12 + t * (H - horizonY - 12);
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(W, y);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // Geometría 3D proyectada
+            const rad = (currentAngle * Math.PI) / 180;
+            const offsetDiam = Math.sin(rad); // 0 = bola llena, 0.5 = 1/2 bola, 0.875 = 1/8 bola
+            const overlapPct = Math.max(0, Math.round((1 - offsetDiam) * 100));
+
+            // Posición en pantalla de Bola Objetivo (más al fondo)
+            const obR = camHeight === 'low' ? 56 : (camHeight === 'mid' ? 52 : 46);
+            const obY = camHeight === 'low' ? H * 0.49 : (camHeight === 'mid' ? H * 0.46 : H * 0.42);
+            const obX = W * 0.50 + cutDir * offsetDiam * obR * 0.9;
+
+            // Posición en pantalla de Bola Fantasma (tocando la bola objetivo desde el frente)
+            const gbDepthFactor = 1.07; // ligeramente más cerca que la objetivo
+            const gbR = obR * gbDepthFactor;
+            const spinShiftPx = (activeSpin === 'outside' ? -1 : (activeSpin === 'inside' ? 1 : 0)) * cutDir * 7;
+            // Desplazamiento lateral exacto = 2*R*sin(rad) proyectado
+            const gbX = obX - cutDir * (offsetDiam * (obR + gbR)) + spinShiftPx;
+            const gbY = obY + Math.cos(rad) * (camHeight === 'low' ? 14 : (camHeight === 'mid' ? 24 : 36));
+
+            // Tronera destino en el fondo siguiendo el ángulo real
+            const pocketX = Math.max(36, Math.min(W - 36, obX + cutDir * Math.tan(rad) * 125));
+            ctx.save();
+            ctx.fillStyle = '#09090b';
+            ctx.beginPath();
+            ctx.ellipse(pocketX, horizonY + 6, 28, 9, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Línea de salida de la bola objetivo hacia la tronera
+            ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([7, 5]);
+            ctx.beginPath();
+            ctx.moveTo(obX, obY);
+            ctx.lineTo(pocketX, horizonY + 6);
+            ctx.stroke();
+            ctx.restore();
+
+            // Línea de puntería desde la bola blanca al centro de la bola fantasma
+            const cbX = gbX;
+            const cbY = H * 0.84;
+            const cbR = 44;
+
+            ctx.save();
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath();
+            ctx.moveTo(cbX, cbY);
+            ctx.lineTo(gbX, gbY);
+            ctx.stroke();
+            ctx.restore();
+
+            // Dibujar esferas en orden de profundidad (Objetivo -> Fantasma -> Blanca)
+            draw3DSphere(ctx, obX, obY, obR, '#dc2626', '#fca5a5', false, '3');
+            draw3DSphere(ctx, gbX, gbY, gbR, '#38bdf8', '#ffffff', true, '');
+
+            // Indicador visual de solapamiento (regla horizontal sobre las bolas)
+            ctx.save();
+            const barY = Math.min(obY, gbY) - gbR - 14;
+            const leftEdge = Math.max(obX - obR, gbX - gbR);
+            const rightEdge = Math.min(obX + obR, gbX + gbR);
+            if (rightEdge > leftEdge) {
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+                ctx.fillRect(leftEdge, barY, rightEdge - leftEdge, 8);
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(leftEdge, barY, rightEdge - leftEdge, 8);
+            }
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 12px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(`Solapamiento visual: ${overlapPct}%`, (obX + gbX) / 2, barY - 6);
+            ctx.restore();
+
+            // Bola blanca en primer plano + punta del taco 3D
+            draw3DSphere(ctx, cbX, cbY, cbR, '#e2e8f0', '#ffffff', false, '');
+
+            // Taco 3D apuntando desde abajo
+            ctx.save();
+            const cueGrad = ctx.createLinearGradient(cbX - 12, H, cbX + 12, H);
+            cueGrad.addColorStop(0, '#78350f');
+            cueGrad.addColorStop(0.5, '#f5d0a9');
+            cueGrad.addColorStop(1, '#78350f');
+            ctx.fillStyle = cueGrad;
+            ctx.beginPath();
+            ctx.moveTo(cbX - 5, cbY + cbR + 2);
+            ctx.lineTo(cbX + 5, cbY + cbR + 2);
+            ctx.lineTo(cbX + 14, H);
+            ctx.lineTo(cbX - 14, H);
+            ctx.closePath();
+            ctx.fill();
+            // Suela azul
+            ctx.fillStyle = '#0284c7';
+            ctx.fillRect(cbX - 5, cbY + cbR - 3, 10, 6);
+            ctx.restore();
+        }
+
+        function render2DAndInfo() {
+            const rad = (currentAngle * Math.PI) / 180;
+            const offsetDiam = Math.sin(rad);
+            const overlapPct = Math.max(0, Math.round((1 - offsetDiam) * 100));
+            const nearest = findNearestFraction(currentAngle);
+
+            elAngleVal.textContent = `${currentAngle.toFixed(1)}°`;
+            elOverlapPill.textContent = `Solapamiento: ${overlapPct}% (${nearest.frac.id} bola)`;
+            el3DTag.textContent = `${nearest.frac.id} Bola • ${overlapPct}%`;
+            el2DTag.textContent = `${currentAngle.toFixed(1)}°`;
+            elDirBtn.textContent = cutDir === 1 ? '⇄ Corte: Derecha' : '⇄ Corte: Izquierda';
+
+            // Botones de fracciones
             elFracs.innerHTML = '';
             FRACTIONS.forEach((f) => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.textContent = f.id;
-                const active = f.id === activeFrac.id;
-                b.style.cssText = `padding:6px 10px; border-radius:6px; border:1px solid ${active ? '#38bdf8' : '#475569'}; background:${active ? '#0284c7' : '#0f172a'}; color:#fff; font-weight:700; cursor:pointer; font-size:12px;`;
-                b.addEventListener('click', () => { activeFrac = f; renderGhost(); });
+                b.textContent = `${f.id} (${f.angle}°)`;
+                const active = Math.abs(f.angle - currentAngle) <= 0.6;
+                b.style.cssText = `padding:6px 10px; border-radius:8px; border:1px solid ${active ? '#38bdf8' : '#475569'}; background:${active ? '#0284c7' : '#0f172a'}; color:#fff; font-weight:700; cursor:pointer; font-size:11.5px;`;
+                b.addEventListener('click', () => {
+                    currentAngle = f.angle;
+                    elAngleSlider.value = String(f.angle);
+                    renderAllGhost();
+                });
                 elFracs.appendChild(b);
             });
 
-            const R = 24;
-            const obX = 185, obY = 62;
-            const rad = (activeFrac.angle * Math.PI) / 180;
-            // Bola fantasma tocando la objetivo desde abajo-izquierda
-            const gbX = obX - Math.sin(rad) * (2 * R);
+            // Vista superior 2D SVG
+            const R = 26;
+            const obX = 170, obY = 74;
+            const gbX = obX - cutDir * Math.sin(rad) * (2 * R);
             const gbY = obY + Math.cos(rad) * (2 * R);
-            const spinShift = activeSpin === 'outside' ? -5 : (activeSpin === 'inside' ? 6 : 0);
+            const spinShift = (activeSpin === 'outside' ? -5 : (activeSpin === 'inside' ? 6 : 0)) * cutDir;
+            const targetX = obX + cutDir * Math.sin(rad) * 115;
+            const targetY = obY - Math.cos(rad) * 70;
 
             elGhostSvg.innerHTML = `
-                <line x1="160" y1="165" x2="${gbX + spinShift}" y2="${gbY}" stroke="#facc15" stroke-width="2" stroke-dasharray="5,4"/>
-                <line x1="${obX}" y1="${obY}" x2="${obX + Math.sin(rad) * 85}" y2="${obY - Math.cos(rad) * 55}" stroke="#34d399" stroke-width="2.5"/>
-                <circle cx="${obX}" cy="${obY}" r="${R}" fill="#ef4444" stroke="#fff" stroke-width="2"/>
+                <line x1="${gbX}" y1="205" x2="${gbX + spinShift}" y2="${gbY}" stroke="#facc15" stroke-width="2.5" stroke-dasharray="5,4"/>
+                <line x1="${obX}" y1="${obY}" x2="${targetX}" y2="${targetY}" stroke="#34d399" stroke-width="3"/>
+                <line x1="${obX}" y1="${obY}" x2="${obX}" y2="15" stroke="rgba(255,255,255,0.25)" stroke-width="1" stroke-dasharray="3,3"/>
+                <circle cx="${obX}" cy="${obY}" r="${R}" fill="#dc2626" stroke="#fff" stroke-width="2"/>
                 <text x="${obX}" y="${obY + 4}" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold">OBJ</text>
-                <circle cx="${gbX}" cy="${gbY}" r="${R}" fill="rgba(255,255,255,0.22)" stroke="#f8fafc" stroke-width="2" stroke-dasharray="4,3"/>
-                <circle cx="${gbX + spinShift}" cy="${gbY}" r="3.5" fill="#facc15"/>
-                <circle cx="160" cy="160" r="14" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+                <circle cx="${gbX}" cy="${gbY}" r="${R}" fill="rgba(56,189,248,0.28)" stroke="#e0f2fe" stroke-width="2" stroke-dasharray="4,3"/>
+                <circle cx="${gbX + spinShift}" cy="${gbY}" r="4" fill="#facc15"/>
+                <circle cx="${gbX}" cy="196" r="14" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
             `;
 
             const spinText = activeSpin === 'outside'
-                ? 'Con Outside English se reduce el arrastre (throw), pero compensa ligeramente la deflexión (squirt).'
+                ? 'Con Outside English se reduce el arrastre (throw), compensando levemente la deflexión (squirt).'
                 : (activeSpin === 'inside'
-                    ? 'Con Inside English aumenta el arrastre (throw): apunta un poco más fino para no fallar por el lado grueso.'
-                    : 'Sin efecto lateral: máxima precisión geométrica. Ideal para dominar la fracción pura.');
+                    ? 'Con Inside English aumenta el arrastre (throw): apunta ligeramente más fino para no fallar por el lado grueso.'
+                    : 'Sin efecto lateral: fracción geométrica pura.');
 
-            elGhostInfo.innerHTML = `<strong>${activeFrac.label} (${activeFrac.angle}°):</strong> ${activeFrac.desc} ${spinText}`;
+            elGhostInfo.innerHTML = `<strong>${nearest.frac.label} (${currentAngle.toFixed(1)}° • Solapamiento ${overlapPct}%):</strong> ${nearest.frac.desc} ${spinText}`;
+        }
+
+        function renderAllGhost() {
+            render2DAndInfo();
+            render3DScene();
+        }
+
+        function drawZonesFrame(progress) {
+            const ctx = elZoneCanvas.getContext('2d');
+            const W = elZoneCanvas.width;
+            const H = elZoneCanvas.height;
+            ctx.clearRect(0, 0, W, H);
+
+            // Paño + líneas de diamantes + troneras
+            ctx.fillStyle = '#0b6623';
+            ctx.fillRect(0, 0, W, H);
+            ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+            ctx.lineWidth = 1;
+            for (let x = W / 4; x < W; x += W / 4) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+            for (let y = H / 2; y < H; y += H / 2) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+            // 6 troneras
+            const pockets = [[10, 10], [W / 2, 6], [W - 10, 10], [10, H - 10], [W / 2, H - 6], [W - 10, H - 10]];
+            pockets.forEach(([px, py]) => {
+                ctx.fillStyle = '#09090b';
+                ctx.beginPath(); ctx.arc(px, py, 14, 0, Math.PI * 2); ctx.fill();
+            });
+
+            // Bolas de la jugada real:
+            // Bola 1 (roja) -> va a tronera sup-izq (10, 10)
+            // Bola 2 (amarilla) -> va a tronera sup-der (W-10, 10)
+            // Bola 3 (azul) -> abajo derecha (para mostrar POR QUÉ importa el lado!)
+            const b1 = { x: 115, y: 92 };
+            const b2 = { x: 385, y: 78 };
+            const b3 = { x: 430, y: 215 };
+            const cbStart = { x: 165, y: 195 };
+
+            // Línea imaginaria de tiro de Bola 2 hacia tronera sup-der (divide Lado Natural vs Lado Incorrecto)
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+            ctx.setLineDash([6, 5]);
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(W - 10, 10);
+            ctx.lineTo(155, 210);
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(255,255,255,0.65)';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.fillText('Línea de tiro Bola 2', 200, 198);
+            ctx.restore();
+
+            // ZONAS DE POSICIÓN (Shape Zones) respecto a la Bola 2 -> Bola 3
+            // Zona Verde (Ideal): Lado natural (debajo-izquierda de la línea, entra a lo largo hacia Bola 3)
+            ctx.save();
+            ctx.translate(295, 165);
+            ctx.rotate(-0.42);
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.36)';
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(0, 0, 62, 24, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#d1fae5';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('ZONA VERDE (IDEAL)', 0, 4);
+            ctx.restore();
+
+            // Zona Amarilla (Aceptable: muy recta sobre la línea de tiro)
+            ctx.save();
+            ctx.translate(262, 148);
+            ctx.rotate(-0.42);
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+            ctx.strokeStyle = '#facc15';
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath(); ctx.ellipse(0, -26, 46, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 9px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('AMARILLA (Recta)', 0, -23);
+            ctx.restore();
+
+            // Zona Roja (Lado Incorrecto: arriba de la línea -> al meter Bola 2 la blanca se ALEJA de Bola 3)
+            ctx.save();
+            ctx.translate(275, 86);
+            ctx.rotate(-0.25);
+            ctx.fillStyle = 'rgba(239, 68, 68, 0.30)';
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(0, 0, 56, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#fecaca';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('ZONA ROJA (Trampa)', 0, 4);
+            ctx.restore();
+
+            // Destino de la bola blanca según escenario + fuerza seleccionada
+            const speedFactor = zoneSpeed === 'soft' ? 0.78 : (zoneSpeed === 'hard' ? 1.18 : 1.0);
+            const baseTarget = zoneMode === 'good'
+                ? { x: 295, y: 165 }
+                : (zoneMode === 'mid' ? { x: 255, y: 122 } : { x: 275, y: 86 });
+
+            const endPt = {
+                x: b1.x + (baseTarget.x - b1.x) * speedFactor,
+                y: b1.y + (baseTarget.y - b1.y) * speedFactor
+            };
+
+            // Trayectoria Bola 1 -> tronera sup-izq
+            ctx.save();
+            ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(14, 14); ctx.stroke();
+
+            // Trayectoria Bola Blanca: inicio -> contacto B1 -> zona de aterrizaje
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(cbStart.x, cbStart.y); ctx.lineTo(b1.x + 12, b1.y + 12); ctx.lineTo(endPt.x, endPt.y); ctx.stroke();
+
+            // Flecha futura desde endPt -> Bola 2 -> salida hacia Bola 3 (o lejos si es zona roja)
+            ctx.strokeStyle = zoneMode === 'bad' ? '#f87171' : '#34d399';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath(); ctx.moveTo(endPt.x, endPt.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
+            if (zoneMode === 'good') {
+                ctx.beginPath(); ctx.moveTo(b2.x, b2.y); ctx.lineTo(b3.x - 10, b3.y - 16); ctx.stroke();
+            } else if (zoneMode === 'bad') {
+                // Se aleja hacia la banda izquierda!
+                ctx.beginPath(); ctx.moveTo(b2.x, b2.y); ctx.lineTo(310, 22); ctx.stroke();
+            }
+            ctx.restore();
+
+            // Calcular posición animada (progress: 0..1)
+            let cbPos = endPt;
+            let b1Pos = b1;
+            if (progress < 0.35) {
+                const t = progress / 0.35;
+                cbPos = { x: cbStart.x + (b1.x + 12 - cbStart.x) * t, y: cbStart.y + (b1.y + 12 - cbStart.y) * t };
+            } else if (progress < 1) {
+                const t = (progress - 0.35) / 0.65;
+                const ease = 1 - Math.pow(1 - t, 2);
+                cbPos = { x: b1.x + 12 + (endPt.x - (b1.x + 12)) * ease, y: b1.y + 12 + (endPt.y - (b1.y + 12)) * ease };
+                b1Pos = { x: b1.x + (12 - b1.x) * ease, y: b1.y + (12 - b1.y) * ease };
+            } else {
+                b1Pos = null; // Bola 1 ya entró
+            }
+
+            // Dibujar bolas
+            if (b1Pos) draw3DSphere(ctx, b1Pos.x, b1Pos.y, 13, '#dc2626', '#fca5a5', false, '1');
+            draw3DSphere(ctx, b2.x, b2.y, 13, '#eab308', '#fef08a', false, '2');
+            draw3DSphere(ctx, b3.x, b3.y, 13, '#2563eb', '#93c5fd', false, '3');
+            draw3DSphere(ctx, cbPos.x, cbPos.y, 13, '#e2e8f0', '#ffffff', false, '');
         }
 
         function renderZones() {
-            const isGood = zoneMode === 'good';
-            btnGood.style.background = isGood ? '#065f46' : '#0f172a';
-            btnGood.style.borderColor = isGood ? '#10b981' : '#475569';
-            btnBad.style.background = !isGood ? '#7f1d1d' : '#0f172a';
-            btnBad.style.borderColor = !isGood ? '#ef4444' : '#475569';
+            const setBtn = (btn, active, bg, border) => {
+                btn.style.background = active ? bg : '#0f172a';
+                btn.style.borderColor = active ? border : '#475569';
+                btn.style.color = active ? '#fff' : '#cbd5e1';
+            };
+            setBtn(btnGood, zoneMode === 'good', '#065f46', '#10b981');
+            setBtn(btnMid, zoneMode === 'mid', '#854d0e', '#facc15');
+            setBtn(btnBad, zoneMode === 'bad', '#7f1d1d', '#ef4444');
 
-            elZoneSvg.innerHTML = isGood
-                ? `
-                    <ellipse cx="165" cy="95" rx="70" ry="34" fill="rgba(239,68,68,0.22)" stroke="#ef4444" stroke-dasharray="4,3"/>
-                    <ellipse cx="155" cy="92" rx="48" ry="24" fill="rgba(250,204,21,0.28)" stroke="#facc15"/>
-                    <ellipse cx="145" cy="90" rx="26" ry="14" fill="rgba(16,185,129,0.45)" stroke="#34d399" stroke-width="2"/>
-                    <circle cx="260" cy="45" r="11" fill="#eab308" stroke="#fff" stroke-width="1.5"/>
-                    <line x1="145" y1="90" x2="260" y2="45" stroke="#ffffff" stroke-dasharray="4,4" opacity="0.8"/>
-                    <text x="145" y="93" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">IDEAL</text>
-                    <text x="260" y="70" text-anchor="middle" fill="#fef08a" font-size="9">Siguiente bola</text>
-                `
-                : `
-                    <ellipse cx="180" cy="115" rx="68" ry="30" fill="rgba(239,68,68,0.35)" stroke="#ef4444" stroke-width="2"/>
-                    <ellipse cx="130" cy="70" rx="22" ry="12" fill="rgba(16,185,129,0.35)" stroke="#34d399" stroke-dasharray="3,3"/>
-                    <circle cx="260" cy="45" r="11" fill="#eab308" stroke="#fff" stroke-width="1.5"/>
-                    <line x1="180" y1="115" x2="260" y2="45" stroke="#fca5a5" stroke-dasharray="4,4"/>
-                    <text x="180" y="118" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">COMPROMETIDA</text>
-                    <text x="260" y="70" text-anchor="middle" fill="#fef08a" font-size="9">Ángulo forzado</text>
-                `;
+            drawZonesFrame(1);
 
-            elZoneInfo.textContent = isGood
-                ? 'Zona Ideal (Verde): entras en ángulo natural hacia la siguiente bola, dándote margen de error amplio en velocidad y salida fácil.'
-                : 'Lado Incorrecto (Rojo): quedas cruzado respecto a la siguiente jugada, obligando a usar exceso de efecto o velocidad forzada.';
+            const speedNote = zoneSpeed === 'soft'
+                ? ' (Con fuerza suave quedas más corto)'
+                : (zoneSpeed === 'hard' ? ' (Con fuerza fuerte avanzas más largo)' : '');
+
+            if (zoneMode === 'good') {
+                elZoneInfo.innerHTML = `<strong>✅ Zona Verde — Lado Natural${speedNote}:</strong> La bola blanca entra <em>a lo largo</em> de la zona verde. Al meter la <strong>🟡 2</strong>, el ángulo natural lleva la blanca directo hacia la <strong>🔵 3</strong> sin forzar efecto. Además, si fallas un poco en fuerza (suave o fuerte), ¡sigues dentro de la zona buena!`;
+            } else if (zoneMode === 'mid') {
+                elZoneInfo.innerHTML = `<strong>⚠️ Zona Amarilla — Demasiado Recta${speedNote}:</strong> Puedes meter la <strong>🟡 2</strong> fácilmente, pero al quedar casi sin ángulo tendrás que usar más fuerza (Draw o Follow) para abrirte hacia la <strong>🔵 3</strong>.`;
+            } else {
+                elZoneInfo.innerHTML = `<strong>❌ Zona Roja — Lado Incorrecto${speedNote}:</strong> La blanca cruzó la línea de tiro de la <strong>🟡 2</strong>. Ahora, al meter la 2, la blanca saldrá disparada <em>alejándose</em> de la <strong>🔵 3</strong> (hacia la banda superior), dejándote un tiro muy difícil.`;
+            }
+        }
+
+        function animateZoneShot() {
+            if (zoneAnimId) cancelAnimationFrame(zoneAnimId);
+            const start = performance.now();
+            const duration = 1150;
+            function step(now) {
+                const p = Math.min(1, (now - start) / duration);
+                drawZonesFrame(p);
+                if (p < 1) zoneAnimId = requestAnimationFrame(step);
+                else zoneAnimId = null;
+            }
+            zoneAnimId = requestAnimationFrame(step);
         }
 
         elTable.addEventListener('change', renderSpecs);
-        elSpin.addEventListener('change', (e) => { activeSpin = e.target.value; renderGhost(); });
-        btnGood.addEventListener('click', () => { zoneMode = 'good'; renderZones(); });
-        btnBad.addEventListener('click', () => { zoneMode = 'bad'; renderZones(); });
+        elAngleSlider.addEventListener('input', (e) => { currentAngle = Number(e.target.value); renderAllGhost(); });
+        elDirBtn.addEventListener('click', () => { cutDir *= -1; renderAllGhost(); });
+        elCamHeight.addEventListener('change', (e) => { camHeight = e.target.value; render3DScene(); });
+        elSpin.addEventListener('change', (e) => { activeSpin = e.target.value; renderAllGhost(); });
+        btnGood.addEventListener('click', () => { zoneMode = 'good'; renderZones(); animateZoneShot(); });
+        btnMid.addEventListener('click', () => { zoneMode = 'mid'; renderZones(); animateZoneShot(); });
+        btnBad.addEventListener('click', () => { zoneMode = 'bad'; renderZones(); animateZoneShot(); });
+        elZoneSpeed.addEventListener('change', (e) => { zoneSpeed = e.target.value; renderZones(); animateZoneShot(); });
+        btnZonePlay.addEventListener('click', animateZoneShot);
 
         renderSpecs();
-        renderGhost();
+        renderAllGhost();
         renderZones();
     }
 
