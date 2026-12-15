@@ -5,7 +5,15 @@
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0b6623",
+  "background_color": "#061a1b",
   "theme_color": "#1e293b",
-  "lang": "es"
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./assets/img/ICO.jpeg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
 }

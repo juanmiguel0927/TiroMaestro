@@ -48,6 +48,13 @@
         statDiamantesSub: document.getElementById('stat-diamantes-sub'),
         statTecnicaVal: document.getElementById('stat-tecnica-val'),
         statTecnicaSub: document.getElementById('stat-tecnica-sub'),
+        // Rutina rápida 5 min
+        btnRoutine5Min: document.getElementById('btn-routine-5min'),
+        modalRoutine5Min: document.getElementById('modal-routine-5min'),
+        btnCloseRoutine: document.getElementById('btn-close-routine'),
+        routineTimer: document.getElementById('routine-timer'),
+        btnRoutineStart: document.getElementById('btn-routine-start'),
+        btnRoutineReset: document.getElementById('btn-routine-reset'),
         toast: document.getElementById('tm-toast')
     };
 
@@ -202,7 +209,7 @@
         elements.visorLoader.classList.toggle('hidden', !visible);
     }
 
-    function abrirModulo(id, updateHash = true) {
+    function abrirModulo(id, updateHash = true, action = '') {
         const mod = getModuleById(id);
         if (!mod) return;
 
@@ -212,7 +219,7 @@
         updateActiveQuickNav(mod.id);
 
         showLoader(true);
-        elements.marcoApp.src = mod.path;
+        elements.marcoApp.src = action ? `${mod.path}#tm-action=${encodeURIComponent(action)}` : mod.path;
 
         elements.menuContainer.classList.add('hidden');
         elements.visorContainer.classList.remove('hidden');
@@ -345,6 +352,63 @@
         });
     }
 
+    // Rutina rápida de 5 minutos (Puntería antes de jugar)
+    let routineSecs = 300;
+    let routineInt = null;
+    function renderRoutineTimer() {
+        if (!elements.routineTimer) return;
+        const m = String(Math.floor(routineSecs / 60)).padStart(2, '0');
+        const s = String(routineSecs % 60).padStart(2, '0');
+        elements.routineTimer.textContent = `${m}:${s}`;
+    }
+    function stopRoutineTimer() {
+        clearInterval(routineInt);
+        routineInt = null;
+        if (elements.btnRoutineStart) elements.btnRoutineStart.textContent = '▶ Iniciar';
+    }
+    if (elements.btnRoutine5Min && elements.modalRoutine5Min) {
+        elements.btnRoutine5Min.addEventListener('click', () => {
+            elements.modalRoutine5Min.classList.remove('hidden');
+            renderRoutineTimer();
+        });
+    }
+    if (elements.btnCloseRoutine && elements.modalRoutine5Min) {
+        elements.btnCloseRoutine.addEventListener('click', () => {
+            elements.modalRoutine5Min.classList.add('hidden');
+        });
+    }
+    if (elements.btnRoutineStart) {
+        elements.btnRoutineStart.addEventListener('click', () => {
+            if (routineInt) { stopRoutineTimer(); return; }
+            if (routineSecs <= 0) routineSecs = 300;
+            elements.btnRoutineStart.textContent = '⏸ Pausar';
+            routineInt = setInterval(() => {
+                routineSecs -= 1;
+                if (routineSecs <= 0) {
+                    routineSecs = 0;
+                    stopRoutineTimer();
+                    showToast('¡Calentamiento de 5 min completado!');
+                }
+                renderRoutineTimer();
+            }, 1000);
+        });
+    }
+    if (elements.btnRoutineReset) {
+        elements.btnRoutineReset.addEventListener('click', () => {
+            stopRoutineTimer();
+            routineSecs = 300;
+            renderRoutineTimer();
+        });
+    }
+    document.querySelectorAll('.tm-routine-go').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetMod = btn.dataset.goModule;
+            const targetAction = btn.dataset.goAction || '';
+            if (elements.modalRoutine5Min) elements.modalRoutine5Min.classList.add('hidden');
+            if (targetMod) abrirModulo(targetMod, true, targetAction);
+        });
+    });
+
     // Tecla Escape para salir del modo inmersivo o cerrar modal
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
@@ -389,6 +453,17 @@
         window.addEventListener('load', () => {
             navigator.serviceWorker.register('./sw.js').catch(() => {});
         });
+    }
+
+    // Intro obligatorio de 5 segundos (sin opción de omitir)
+    const introScreen = document.getElementById('tm-intro-screen');
+    if (introScreen) {
+        setTimeout(() => {
+            introScreen.classList.add('tm-intro-hide');
+            setTimeout(() => {
+                if (introScreen.parentNode) introScreen.parentNode.removeChild(introScreen);
+            }, 700);
+        }, 5000);
     }
 
     // Inicialización

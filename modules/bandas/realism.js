@@ -185,26 +185,38 @@
                     <div style="background:rgba(30,41,59,0.92); border:1px solid #10b981; border-radius:14px; padding:16px;">
                         <h2 style="margin:0 0 6px; font-size:18px; color:#34d399;">🎯 Zonas de Posición (Shape Zones)</h2>
                         <p style="margin:0 0 10px; font-size:12px; color:#cbd5e1; line-height:1.45; background:#0f172a; padding:8px 10px; border-radius:8px; border-left:3px solid #34d399;">
-                            <strong>¿Qué es y para qué sirve?</strong> En vez de intentar frenar la bola blanca en un punto exacto, apuntas a una <strong>zona amplia</strong> que te deja ángulo fácil hacia la siguiente bola (<strong>🟡 2</strong>) y salida natural hacia la tercera (<strong>🔵 3</strong>).
+                            <strong>¿Qué es y para qué sirve?</strong> En vez de frenar la bola blanca en un punto exacto, apuntas a una <strong>zona amplia</strong> que te deja ángulo fácil hacia la siguiente bola (<strong>🟡 2</strong>) y salida natural hacia la tercera (<strong>🔵 3</strong>).
                         </p>
+                        <!-- Selector de 5 Ejemplos + Modo Personalizado -->
                         <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-                            <button type="button" id="tm-br-side-good" style="flex:1; min-width:95px; padding:7px 8px; border-radius:8px; border:1px solid #10b981; background:#065f46; color:#fff; font-weight:700; cursor:pointer; font-size:11.5px;">✅ Zona Verde (Ideal)</button>
-                            <button type="button" id="tm-br-side-mid" style="flex:1; min-width:95px; padding:7px 8px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#cbd5e1; font-weight:700; cursor:pointer; font-size:11.5px;">⚠️ Zona Amarilla</button>
-                            <button type="button" id="tm-br-side-bad" style="flex:1; min-width:95px; padding:7px 8px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#cbd5e1; font-weight:700; cursor:pointer; font-size:11.5px;">❌ Lado Incorrecto</button>
+                            <select id="tm-br-zone-scenario" style="flex:1; min-width:190px; padding:7px 9px; border-radius:8px; background:#0f172a; color:#34d399; border:1px solid #10b981; font-weight:700; font-size:12px;">
+                                <option value="ex1">Ejemplo 1: Salida Natural (Follow / Stun)</option>
+                                <option value="ex2">Ejemplo 2: Retroceso Controlado (Draw)</option>
+                                <option value="ex3">Ejemplo 3: Recorrido a 1 Banda (Línea Larga)</option>
+                                <option value="ex4">Ejemplo 4: Tiro de Banda sin pegarse</option>
+                                <option value="ex5">Ejemplo 5: Bola Llave hacia la Bola 8</option>
+                                <option value="custom">✏️ Personalizado (Arrastra las bolas)</option>
+                            </select>
+                            <button type="button" id="tm-br-zone-play" style="padding:7px 12px; border-radius:8px; border:1px solid #38bdf8; background:#0284c7; color:#fff; font-weight:800; cursor:pointer; font-size:11.5px;">▶ Simular</button>
+                        </div>
+                        <div id="tm-br-zone-modes" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                            <button type="button" id="tm-br-side-good" style="flex:1; min-width:90px; padding:6px 8px; border-radius:8px; border:1px solid #10b981; background:#065f46; color:#fff; font-weight:700; cursor:pointer; font-size:11px;">✅ Verde (Ideal)</button>
+                            <button type="button" id="tm-br-side-mid" style="flex:1; min-width:90px; padding:6px 8px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#cbd5e1; font-weight:700; cursor:pointer; font-size:11px;">⚠️ Amarilla</button>
+                            <button type="button" id="tm-br-side-bad" style="flex:1; min-width:90px; padding:6px 8px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#cbd5e1; font-weight:700; cursor:pointer; font-size:11px;">❌ Roja (Trampa)</button>
                         </div>
                         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; font-size:11.5px;">
                             <label style="display:flex; align-items:center; gap:6px; color:#facc15; font-weight:700; flex:1;">
-                                Fuerza del tiro:
+                                Fuerza:
                                 <select id="tm-br-zone-speed" style="padding:5px 8px; border-radius:6px; background:#0f172a; color:#fff; border:1px solid #475569; font-size:11.5px;">
                                     <option value="soft">Suave (Corta)</option>
                                     <option value="ideal" selected>Exacta (Media)</option>
                                     <option value="hard">Fuerte (Larga)</option>
                                 </select>
                             </label>
-                            <button type="button" id="tm-br-zone-play" style="padding:6px 12px; border-radius:8px; border:1px solid #38bdf8; background:#0284c7; color:#fff; font-weight:800; cursor:pointer; font-size:11.5px;">▶ Simular Tiro</button>
+                            <span id="tm-br-custom-hint" style="display:none; color:#38bdf8; font-weight:700; font-size:11px;">🖐️ Arrastra ⚪ 🔴 🟡 🔵 o 🟢 Zona</span>
                         </div>
                         <div style="background:#0b6623; border:5px solid #4a2e15; border-radius:12px; padding:6px;">
-                            <canvas id="tm-br-zone-canvas" width="520" height="270" style="width:100%; height:auto; display:block; border-radius:6px;"></canvas>
+                            <canvas id="tm-br-zone-canvas" width="520" height="270" style="width:100%; height:auto; display:block; border-radius:6px; touch-action:none;"></canvas>
                         </div>
                         <div id="tm-br-zone-info" style="margin:8px 0 0; font-size:12px; color:#e2e8f0; line-height:1.5; background:#0f172a; padding:9px 11px; border-radius:8px; border-left:3px solid #facc15;"></div>
                     </div>
@@ -237,6 +249,9 @@
         const elGhostInfo = document.getElementById('tm-br-ghost-info');
         const elZoneCanvas = document.getElementById('tm-br-zone-canvas');
         const elZoneInfo = document.getElementById('tm-br-zone-info');
+        const elZoneScenario = document.getElementById('tm-br-zone-scenario');
+        const elZoneModes = document.getElementById('tm-br-zone-modes');
+        const elCustomHint = document.getElementById('tm-br-custom-hint');
         const elZoneSpeed = document.getElementById('tm-br-zone-speed');
         const btnZonePlay = document.getElementById('tm-br-zone-play');
         const btnGood = document.getElementById('tm-br-side-good');
@@ -244,6 +259,70 @@
         const btnBad = document.getElementById('tm-br-side-bad');
         let zoneAnimId = null;
         let zoneSpeed = 'ideal';
+        let zoneScenario = 'ex1';
+
+        const ZONE_SCENARIOS = {
+            ex1: {
+                title: 'Salida Natural (Follow / Stun)',
+                cb: { x: 165, y: 195 }, b1: { x: 115, y: 92 }, p1: { x: 12, y: 12 },
+                b2: { x: 385, y: 78 }, p2: { x: 508, y: 12 }, b3: { x: 430, y: 215 }, b3Label: '3',
+                good: { x: 295, y: 165, rot: -0.42 }, mid: { x: 255, y: 122 }, bad: { x: 275, y: 86 },
+                via: null,
+                goodText: 'La blanca entra a lo largo de la zona verde: al meter la 🟡 2, el ángulo natural lleva la blanca directo a la 🔵 3.',
+                midText: 'Quedas muy recto a la 🟡 2: te obliga a forzar Draw/Follow para abrir ángulo hacia la 🔵 3.',
+                badText: 'Cruzaste la línea de tiro: al meter la 🟡 2, la blanca se aleja de la 🔵 3.'
+            },
+            ex2: {
+                title: 'Retroceso Controlado (Draw)',
+                cb: { x: 210, y: 150 }, b1: { x: 260, y: 72 }, p1: { x: 260, y: 8 },
+                b2: { x: 125, y: 205 }, p2: { x: 12, y: 258 }, b3: { x: 390, y: 210 }, b3Label: '3',
+                good: { x: 220, y: 195, rot: 0.15 }, mid: { x: 190, y: 185 }, bad: { x: 155, y: 135 },
+                via: null,
+                goodText: 'Un Draw corto lleva la blanca a la zona verde dejando ángulo perfecto en la 🟡 2 para correr hacia la 🔵 3.',
+                midText: 'Draw muy corto: te deja un ángulo más incómodo hacia la tronera inferior izquierda.',
+                badText: 'Demasiado Draw o mal ángulo: quedas por el lado contrario de la 🟡 2 y pierdes la salida a la 🔵 3.'
+            },
+            ex3: {
+                title: 'Recorrido a 1 Banda (Línea Larga)',
+                cb: { x: 105, y: 190 }, b1: { x: 145, y: 85 }, p1: { x: 12, y: 12 },
+                b2: { x: 395, y: 185 }, p2: { x: 508, y: 258 }, b3: { x: 430, y: 65 }, b3Label: '3',
+                good: { x: 310, y: 150, rot: 0.35 }, mid: { x: 280, y: 125 }, bad: { x: 335, y: 215 },
+                via: { x: 245, y: 16 },
+                goodText: 'Usando la banda superior, la blanca rebota entrando a lo largo de la zona verde para cortar suave la 🟡 2 hacia la 🔵 3.',
+                midText: 'Entras un poco corto desde la banda: tiro más largo a la 🟡 2.',
+                badText: 'Te pasaste demasiado cerca de la banda inferior: quedas por el lado incorrecto de la 🟡 2.'
+            },
+            ex4: {
+                title: 'Tiro de Banda (Sin pegarse)',
+                cb: { x: 220, y: 215 }, b1: { x: 365, y: 242 }, p1: { x: 508, y: 258 },
+                b2: { x: 390, y: 95 }, p2: { x: 508, y: 12 }, b3: { x: 160, y: 80 }, b3Label: '3',
+                good: { x: 295, y: 150, rot: -0.55 }, mid: { x: 335, y: 175 }, bad: { x: 425, y: 195 },
+                via: { x: 465, y: 248 },
+                goodText: 'Tocas banda corta y sales al centro de la mesa (zona verde): evitas quedar pegado a banda y tienes tiro cómodo a la 🟡 2.',
+                midText: 'Quedas algo cerca de la banda derecha, reduciendo comodidad de puente.',
+                badText: 'La blanca queda pegada o demasiado arriba: ángulo forzado para la 🟡 2.'
+            },
+            ex5: {
+                title: 'Bola Llave hacia la Bola 8',
+                cb: { x: 155, y: 135 }, b1: { x: 245, y: 110 }, p1: { x: 260, y: 8 },
+                b2: { x: 355, y: 155 }, p2: { x: 508, y: 258 }, b3: { x: 430, y: 78 }, b3Label: '8',
+                good: { x: 270, y: 120, rot: 0.48 }, mid: { x: 240, y: 155 }, bad: { x: 315, y: 215 },
+                via: null,
+                goodText: 'Dejar la blanca en la zona verde detrás de la bola llave (🟡 2) te garantiza un tiro sencillo para cerrar la partida con la 🎱 8.',
+                midText: 'Te queda un corte más fino en la bola llave, arriesgando el cierre de la 🎱 8.',
+                badText: 'Lado incorrecto de la bola llave: aunque metas la 2, la blanca se aleja de la 🎱 8.'
+            }
+        };
+
+        // Estado editable para el modo Personalizado
+        const customScene = {
+            cb: { x: 140, y: 195 },
+            b1: { x: 120, y: 95 },
+            b2: { x: 380, y: 90 },
+            b3: { x: 420, y: 210 },
+            zone: { x: 290, y: 165 }
+        };
+        let dragTarget = null;
 
         function findNearestFraction(angle) {
             let best = FRACTIONS[0];
@@ -477,13 +556,22 @@
             render3DScene();
         }
 
+        function getNearestPocket(pt, W, H) {
+            const pockets = [[12, 12], [W / 2, 8], [W - 12, 12], [12, H - 12], [W / 2, H - 8], [W - 12, H - 12]];
+            let best = { x: 12, y: 12 }, minD = Infinity;
+            pockets.forEach(([px, py]) => {
+                const d = Math.hypot(pt.x - px, pt.y - py);
+                if (d < minD) { minD = d; best = { x: px, y: py }; }
+            });
+            return best;
+        }
+
         function drawZonesFrame(progress) {
             const ctx = elZoneCanvas.getContext('2d');
             const W = elZoneCanvas.width;
             const H = elZoneCanvas.height;
             ctx.clearRect(0, 0, W, H);
 
-            // Paño + líneas de diamantes + troneras
             ctx.fillStyle = '#0b6623';
             ctx.fillRect(0, 0, W, H);
             ctx.strokeStyle = 'rgba(255,255,255,0.12)';
@@ -491,138 +579,156 @@
             for (let x = W / 4; x < W; x += W / 4) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
             for (let y = H / 2; y < H; y += H / 2) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
 
-            // 6 troneras
             const pockets = [[10, 10], [W / 2, 6], [W - 10, 10], [10, H - 10], [W / 2, H - 6], [W - 10, H - 10]];
             pockets.forEach(([px, py]) => {
                 ctx.fillStyle = '#09090b';
                 ctx.beginPath(); ctx.arc(px, py, 14, 0, Math.PI * 2); ctx.fill();
             });
 
-            // Bolas de la jugada real:
-            // Bola 1 (roja) -> va a tronera sup-izq (10, 10)
-            // Bola 2 (amarilla) -> va a tronera sup-der (W-10, 10)
-            // Bola 3 (azul) -> abajo derecha (para mostrar POR QUÉ importa el lado!)
-            const b1 = { x: 115, y: 92 };
-            const b2 = { x: 385, y: 78 };
-            const b3 = { x: 430, y: 215 };
-            const cbStart = { x: 165, y: 195 };
+            const isCustom = zoneScenario === 'custom';
+            const sc = isCustom ? null : ZONE_SCENARIOS[zoneScenario];
+            const cbStart = isCustom ? customScene.cb : sc.cb;
+            const b1 = isCustom ? customScene.b1 : sc.b1;
+            const b2 = isCustom ? customScene.b2 : sc.b2;
+            const b3 = isCustom ? customScene.b3 : sc.b3;
+            const p1 = isCustom ? getNearestPocket(b1, W, H) : sc.p1;
+            const p2 = isCustom ? getNearestPocket(b2, W, H) : sc.p2;
+            const b3Label = isCustom ? '3' : sc.b3Label;
+            const via = isCustom ? null : sc.via;
 
-            // Línea imaginaria de tiro de Bola 2 hacia tronera sup-der (divide Lado Natural vs Lado Incorrecto)
+            // Línea de tiro de Bola 2 hacia su tronera
             ctx.save();
             ctx.strokeStyle = 'rgba(255,255,255,0.35)';
             ctx.setLineDash([6, 5]);
             ctx.lineWidth = 1.5;
+            const dx2 = b2.x - p2.x, dy2 = b2.y - p2.y;
+            const len2 = Math.hypot(dx2, dy2) || 1;
             ctx.beginPath();
-            ctx.moveTo(W - 10, 10);
-            ctx.lineTo(155, 210);
+            ctx.moveTo(p2.x, p2.y);
+            ctx.lineTo(b2.x + (dx2 / len2) * 190, b2.y + (dy2 / len2) * 190);
             ctx.stroke();
-            ctx.fillStyle = 'rgba(255,255,255,0.65)';
-            ctx.font = 'bold 10px sans-serif';
-            ctx.fillText('Línea de tiro Bola 2', 200, 198);
             ctx.restore();
 
-            // ZONAS DE POSICIÓN (Shape Zones) respecto a la Bola 2 -> Bola 3
-            // Zona Verde (Ideal): Lado natural (debajo-izquierda de la línea, entra a lo largo hacia Bola 3)
+            // Dibujar zonas
+            const greenCenter = isCustom ? customScene.zone : sc.good;
+            const greenRot = isCustom ? Math.atan2(b2.y - greenCenter.y, b2.x - greenCenter.x) : sc.good.rot;
+
             ctx.save();
-            ctx.translate(295, 165);
-            ctx.rotate(-0.42);
+            ctx.translate(greenCenter.x, greenCenter.y);
+            ctx.rotate(greenRot);
             ctx.fillStyle = 'rgba(16, 185, 129, 0.36)';
             ctx.strokeStyle = '#34d399';
             ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.ellipse(0, 0, 62, 24, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(0, 0, 56, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
             ctx.fillStyle = '#d1fae5';
             ctx.font = 'bold 10px sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText('ZONA VERDE (IDEAL)', 0, 4);
+            ctx.fillText(isCustom ? '🟢 TU ZONA' : 'ZONA VERDE', 0, 4);
             ctx.restore();
 
-            // Zona Amarilla (Aceptable: muy recta sobre la línea de tiro)
-            ctx.save();
-            ctx.translate(262, 148);
-            ctx.rotate(-0.42);
-            ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
-            ctx.strokeStyle = '#facc15';
-            ctx.setLineDash([4, 3]);
-            ctx.beginPath(); ctx.ellipse(0, -26, 46, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = '#fef08a';
-            ctx.font = 'bold 9px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('AMARILLA (Recta)', 0, -23);
-            ctx.restore();
+            if (!isCustom) {
+                ctx.save();
+                ctx.translate(sc.mid.x, sc.mid.y);
+                ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+                ctx.strokeStyle = '#facc15';
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath(); ctx.ellipse(0, 0, 38, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#fef08a';
+                ctx.font = 'bold 9px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('AMARILLA', 0, 3);
+                ctx.restore();
 
-            // Zona Roja (Lado Incorrecto: arriba de la línea -> al meter Bola 2 la blanca se ALEJA de Bola 3)
-            ctx.save();
-            ctx.translate(275, 86);
-            ctx.rotate(-0.25);
-            ctx.fillStyle = 'rgba(239, 68, 68, 0.30)';
-            ctx.strokeStyle = '#ef4444';
-            ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.ellipse(0, 0, 56, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = '#fecaca';
-            ctx.font = 'bold 10px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('ZONA ROJA (Trampa)', 0, 4);
-            ctx.restore();
+                ctx.save();
+                ctx.translate(sc.bad.x, sc.bad.y);
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.30)';
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.ellipse(0, 0, 46, 19, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#fecaca';
+                ctx.font = 'bold 9px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('ROJA (Trampa)', 0, 3);
+                ctx.restore();
+            }
 
-            // Destino de la bola blanca según escenario + fuerza seleccionada
-            const speedFactor = zoneSpeed === 'soft' ? 0.78 : (zoneSpeed === 'hard' ? 1.18 : 1.0);
-            const baseTarget = zoneMode === 'good'
-                ? { x: 295, y: 165 }
-                : (zoneMode === 'mid' ? { x: 255, y: 122 } : { x: 275, y: 86 });
+            const speedFactor = zoneSpeed === 'soft' ? 0.80 : (zoneSpeed === 'hard' ? 1.16 : 1.0);
+            const baseTarget = isCustom
+                ? customScene.zone
+                : (zoneMode === 'good' ? sc.good : (zoneMode === 'mid' ? sc.mid : sc.bad));
 
+            const startBounce = via || b1;
             const endPt = {
-                x: b1.x + (baseTarget.x - b1.x) * speedFactor,
-                y: b1.y + (baseTarget.y - b1.y) * speedFactor
+                x: Math.max(18, Math.min(W - 18, startBounce.x + (baseTarget.x - startBounce.x) * speedFactor)),
+                y: Math.max(18, Math.min(H - 18, startBounce.y + (baseTarget.y - startBounce.y) * speedFactor))
             };
 
-            // Trayectoria Bola 1 -> tronera sup-izq
+            // Trayectoria Bola 1 -> tronera p1
             ctx.save();
             ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
             ctx.lineWidth = 2;
             ctx.setLineDash([5, 4]);
-            ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(14, 14); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
 
-            // Trayectoria Bola Blanca: inicio -> contacto B1 -> zona de aterrizaje
+            // Trayectoria Bola Blanca
             ctx.strokeStyle = '#ffffff';
             ctx.lineWidth = 2.5;
-            ctx.beginPath(); ctx.moveTo(cbStart.x, cbStart.y); ctx.lineTo(b1.x + 12, b1.y + 12); ctx.lineTo(endPt.x, endPt.y); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.moveTo(cbStart.x, cbStart.y);
+            ctx.lineTo(b1.x, b1.y);
+            if (via) ctx.lineTo(via.x, via.y);
+            ctx.lineTo(endPt.x, endPt.y);
+            ctx.stroke();
 
-            // Flecha futura desde endPt -> Bola 2 -> salida hacia Bola 3 (o lejos si es zona roja)
-            ctx.strokeStyle = zoneMode === 'bad' ? '#f87171' : '#34d399';
+            // Flecha futura desde endPt -> Bola 2
+            ctx.strokeStyle = (!isCustom && zoneMode === 'bad') ? '#f87171' : '#34d399';
             ctx.lineWidth = 2;
             ctx.setLineDash([4, 4]);
             ctx.beginPath(); ctx.moveTo(endPt.x, endPt.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
-            if (zoneMode === 'good') {
-                ctx.beginPath(); ctx.moveTo(b2.x, b2.y); ctx.lineTo(b3.x - 10, b3.y - 16); ctx.stroke();
-            } else if (zoneMode === 'bad') {
-                // Se aleja hacia la banda izquierda!
-                ctx.beginPath(); ctx.moveTo(b2.x, b2.y); ctx.lineTo(310, 22); ctx.stroke();
-            }
             ctx.restore();
 
-            // Calcular posición animada (progress: 0..1)
+            // Animación suave
             let cbPos = endPt;
             let b1Pos = b1;
-            if (progress < 0.35) {
-                const t = progress / 0.35;
-                cbPos = { x: cbStart.x + (b1.x + 12 - cbStart.x) * t, y: cbStart.y + (b1.y + 12 - cbStart.y) * t };
+            if (progress < 0.30) {
+                const t = progress / 0.30;
+                cbPos = { x: cbStart.x + (b1.x - cbStart.x) * t, y: cbStart.y + (b1.y - cbStart.y) * t };
             } else if (progress < 1) {
-                const t = (progress - 0.35) / 0.65;
+                const t = (progress - 0.30) / 0.70;
                 const ease = 1 - Math.pow(1 - t, 2);
-                cbPos = { x: b1.x + 12 + (endPt.x - (b1.x + 12)) * ease, y: b1.y + 12 + (endPt.y - (b1.y + 12)) * ease };
-                b1Pos = { x: b1.x + (12 - b1.x) * ease, y: b1.y + (12 - b1.y) * ease };
+                if (via) {
+                    if (ease < 0.5) {
+                        const t1 = ease / 0.5;
+                        cbPos = { x: b1.x + (via.x - b1.x) * t1, y: b1.y + (via.y - b1.y) * t1 };
+                    } else {
+                        const t2 = (ease - 0.5) / 0.5;
+                        cbPos = { x: via.x + (endPt.x - via.x) * t2, y: via.y + (endPt.y - via.y) * t2 };
+                    }
+                } else {
+                    cbPos = { x: b1.x + (endPt.x - b1.x) * ease, y: b1.y + (endPt.y - b1.y) * ease };
+                }
+                b1Pos = { x: b1.x + (p1.x - b1.x) * ease, y: b1.y + (p1.y - b1.y) * ease };
             } else {
-                b1Pos = null; // Bola 1 ya entró
+                b1Pos = isCustom ? b1 : null;
             }
 
-            // Dibujar bolas
             if (b1Pos) draw3DSphere(ctx, b1Pos.x, b1Pos.y, 13, '#dc2626', '#fca5a5', false, '1');
             draw3DSphere(ctx, b2.x, b2.y, 13, '#eab308', '#fef08a', false, '2');
-            draw3DSphere(ctx, b3.x, b3.y, 13, '#2563eb', '#93c5fd', false, '3');
+            draw3DSphere(ctx, b3.x, b3.y, 13, b3Label === '8' ? '#18181b' : '#2563eb', b3Label === '8' ? '#71717a' : '#93c5fd', false, b3Label);
             draw3DSphere(ctx, cbPos.x, cbPos.y, 13, '#e2e8f0', '#ffffff', false, '');
+            if (isCustom && progress >= 1) {
+                // Mostrar posición inicial blanca tenue en modo personalizado para poder arrastrarla siempre
+                draw3DSphere(ctx, cbStart.x, cbStart.y, 13, '#e2e8f0', '#ffffff', true, '');
+            }
         }
 
         function renderZones() {
+            const isCustom = zoneScenario === 'custom';
+            elZoneModes.style.display = isCustom ? 'none' : 'flex';
+            elCustomHint.style.display = isCustom ? 'inline' : 'none';
+            elZoneCanvas.style.cursor = isCustom ? 'grab' : 'default';
+
             const setBtn = (btn, active, bg, border) => {
                 btn.style.background = active ? bg : '#0f172a';
                 btn.style.borderColor = active ? border : '#475569';
@@ -634,16 +740,29 @@
 
             drawZonesFrame(1);
 
-            const speedNote = zoneSpeed === 'soft'
-                ? ' (Con fuerza suave quedas más corto)'
-                : (zoneSpeed === 'hard' ? ' (Con fuerza fuerte avanzas más largo)' : '');
+            if (isCustom) {
+                // Evaluar si la trayectoria B1 -> Zona entra A LO LARGO de la zona hacia B2
+                const v1x = customScene.zone.x - customScene.b1.x;
+                const v1y = customScene.zone.y - customScene.b1.y;
+                const v2x = customScene.b2.x - customScene.zone.x;
+                const v2y = customScene.b2.y - customScene.zone.y;
+                const dot = (v1x * v2x + v1y * v2y) / ((Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y)) || 1);
+                const alignDeg = Math.round((Math.acos(Math.max(-1, Math.min(1, Math.abs(dot)))) * 180) / Math.PI);
+                const quality = alignDeg <= 32
+                    ? '<span style="color:#34d399; font-weight:800;">✅ Excelente: entras a lo largo de la zona (alto margen de error en fuerza).</span>'
+                    : '<span style="color:#fbbf24; font-weight:800;">⚠️ Entras de costado a la zona: requiere fuerza muy exacta. Intenta alinear la entrada con la 🟡 2.</span>';
+                elZoneInfo.innerHTML = `<strong>✏️ Modo Personalizado:</strong> Arrastra cualquier bola (⚪ 🔴 🟡 🔵) o la <strong>🟢 Zona Verde</strong> y pulsa <strong>▶ Simular</strong>. ${quality}`;
+                return;
+            }
 
+            const sc = ZONE_SCENARIOS[zoneScenario];
+            const speedNote = zoneSpeed === 'soft' ? ' (Fuerza suave)' : (zoneSpeed === 'hard' ? ' (Fuerza fuerte)' : '');
             if (zoneMode === 'good') {
-                elZoneInfo.innerHTML = `<strong>✅ Zona Verde — Lado Natural${speedNote}:</strong> La bola blanca entra <em>a lo largo</em> de la zona verde. Al meter la <strong>🟡 2</strong>, el ángulo natural lleva la blanca directo hacia la <strong>🔵 3</strong> sin forzar efecto. Además, si fallas un poco en fuerza (suave o fuerte), ¡sigues dentro de la zona buena!`;
+                elZoneInfo.innerHTML = `<strong>✅ ${sc.title} — Zona Verde${speedNote}:</strong> ${sc.goodText}`;
             } else if (zoneMode === 'mid') {
-                elZoneInfo.innerHTML = `<strong>⚠️ Zona Amarilla — Demasiado Recta${speedNote}:</strong> Puedes meter la <strong>🟡 2</strong> fácilmente, pero al quedar casi sin ángulo tendrás que usar más fuerza (Draw o Follow) para abrirte hacia la <strong>🔵 3</strong>.`;
+                elZoneInfo.innerHTML = `<strong>⚠️ ${sc.title} — Zona Amarilla${speedNote}:</strong> ${sc.midText}`;
             } else {
-                elZoneInfo.innerHTML = `<strong>❌ Zona Roja — Lado Incorrecto${speedNote}:</strong> La blanca cruzó la línea de tiro de la <strong>🟡 2</strong>. Ahora, al meter la 2, la blanca saldrá disparada <em>alejándose</em> de la <strong>🔵 3</strong> (hacia la banda superior), dejándote un tiro muy difícil.`;
+                elZoneInfo.innerHTML = `<strong>❌ ${sc.title} — Zona Roja${speedNote}:</strong> ${sc.badText}`;
             }
         }
 
@@ -660,11 +779,57 @@
             zoneAnimId = requestAnimationFrame(step);
         }
 
+        // Arrastre interactivo en Modo Personalizado
+        function getZonePt(ev) {
+            const r = elZoneCanvas.getBoundingClientRect();
+            const cx = ev.touches ? ev.touches[0].clientX : ev.clientX;
+            const cy = ev.touches ? ev.touches[0].clientY : ev.clientY;
+            return {
+                x: Math.max(20, Math.min(elZoneCanvas.width - 20, ((cx - r.left) / r.width) * elZoneCanvas.width)),
+                y: Math.max(20, Math.min(elZoneCanvas.height - 20, ((cy - r.top) / r.height) * elZoneCanvas.height))
+            };
+        }
+        function onZoneDown(ev) {
+            if (zoneScenario !== 'custom') return;
+            const pt = getZonePt(ev);
+            const items = [
+                { key: 'cb', p: customScene.cb, rad: 22 },
+                { key: 'b1', p: customScene.b1, rad: 22 },
+                { key: 'b2', p: customScene.b2, rad: 22 },
+                { key: 'b3', p: customScene.b3, rad: 22 },
+                { key: 'zone', p: customScene.zone, rad: 42 }
+            ];
+            for (const it of items) {
+                if (Math.hypot(it.p.x - pt.x, it.p.y - pt.y) <= it.rad) {
+                    dragTarget = it.key;
+                    ev.preventDefault();
+                    break;
+                }
+            }
+        }
+        function onZoneMove(ev) {
+            if (!dragTarget || zoneScenario !== 'custom') return;
+            ev.preventDefault();
+            const pt = getZonePt(ev);
+            customScene[dragTarget].x = pt.x;
+            customScene[dragTarget].y = pt.y;
+            renderZones();
+        }
+        function onZoneUp() { dragTarget = null; }
+
+        elZoneCanvas.addEventListener('mousedown', onZoneDown);
+        window.addEventListener('mousemove', onZoneMove);
+        window.addEventListener('mouseup', onZoneUp);
+        elZoneCanvas.addEventListener('touchstart', onZoneDown, { passive: false });
+        elZoneCanvas.addEventListener('touchmove', onZoneMove, { passive: false });
+        elZoneCanvas.addEventListener('touchend', onZoneUp);
+
         elTable.addEventListener('change', renderSpecs);
         elAngleSlider.addEventListener('input', (e) => { currentAngle = Number(e.target.value); renderAllGhost(); });
         elDirBtn.addEventListener('click', () => { cutDir *= -1; renderAllGhost(); });
         elCamHeight.addEventListener('change', (e) => { camHeight = e.target.value; render3DScene(); });
         elSpin.addEventListener('change', (e) => { activeSpin = e.target.value; renderAllGhost(); });
+        elZoneScenario.addEventListener('change', (e) => { zoneScenario = e.target.value; renderZones(); if (zoneScenario !== 'custom') animateZoneShot(); });
         btnGood.addEventListener('click', () => { zoneMode = 'good'; renderZones(); animateZoneShot(); });
         btnMid.addEventListener('click', () => { zoneMode = 'mid'; renderZones(); animateZoneShot(); });
         btnBad.addEventListener('click', () => { zoneMode = 'bad'; renderZones(); animateZoneShot(); });
@@ -674,6 +839,15 @@
         renderSpecs();
         renderAllGhost();
         renderZones();
+
+        // Acceso directo desde la Rutina de 5 min (#tm-action=ghost3d)
+        function handleDeepAction() {
+            if ((window.location.hash || '').includes('tm-action=ghost3d')) {
+                navBtn.click();
+            }
+        }
+        handleDeepAction();
+        window.addEventListener('hashchange', handleDeepAction);
     }
 
     if (document.readyState === 'loading') {

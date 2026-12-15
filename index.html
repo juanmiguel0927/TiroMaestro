@@ -7,6 +7,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Tiro Maestro</title>
+    <link rel="icon" type="image/jpeg" href="./assets/img/ICO.jpeg">
+    <link rel="apple-touch-icon" href="./assets/img/ICO.jpeg">
     <link rel="manifest" href="./manifest.json">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -15,6 +17,27 @@
     <link rel="stylesheet" href="./css/main.css">
 </head>
 <body class="text-slate-800 dark:text-slate-100">
+
+    <!-- ========================================== -->
+    <!-- 0. INTRO CINEMATOGRÁFICO (5 SEG, NO OMITIBLE) -->
+    <!-- ========================================== -->
+    <div id="tm-intro-screen" class="tm-intro-overlay" aria-label="Bienvenida a Tiro Maestro">
+        <div class="tm-intro-content">
+            <div class="tm-intro-logo-wrap">
+                <img src="./assets/img/ICO.jpeg" alt="Logo Tiro Maestro" class="tm-intro-logo">
+            </div>
+            <p class="tm-intro-kicker">Plataforma Integral de Billar</p>
+            <h1 class="tm-intro-title">TIRO MAESTRO</h1>
+            <p class="tm-intro-tagline">Precisión • Geometría • Biomecánica • Dominio</p>
+            <div class="tm-intro-bar-track">
+                <div class="tm-intro-bar-fill"></div>
+            </div>
+            <div class="tm-intro-credits">
+                <span>Creado y desarrollado por</span>
+                <strong>Juan Miguel Rios Redondo</strong>
+            </div>
+        </div>
+    </div>
 
     <!-- ========================================== -->
     <!-- 1. MENÚ PRINCIPAL Y DASHBOARD UNIFICADO    -->
@@ -70,6 +93,9 @@
             <p class="tm-hero-sub text-slate-100 text-xs sm:text-base font-medium tm-subtitle-shadow">
                 Entrena, evalúa y perfecciona tu juego desde un solo lugar
             </p>
+            <button id="btn-routine-5min" type="button" class="mt-2.5 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white text-xs sm:text-sm font-extrabold shadow-lg border border-emerald-300/40 transition active:scale-95">
+                ⚡ Rutina 5 min: Puntería antes de Jugar
+            </button>
         </header>
 
         <!-- Dashboard de progreso unificado -->
@@ -172,6 +198,52 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5M15 15l5.25 5.25" />
             </svg>
         </button>
+    </div>
+
+    <!-- Modal: Rutina Rápida de 5 Minutos (Puntería antes de Jugar) -->
+    <div id="modal-routine-5min" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 text-white border border-emerald-500/50 rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
+                <div>
+                    <h2 class="text-base sm:text-lg font-extrabold text-emerald-400">⚡ Rutina 5 min: Puntería Infalible</h2>
+                    <p class="text-[11px] text-slate-400">Calentamiento rápido de Centro de Visión antes de competir</p>
+                </div>
+                <button id="btn-close-routine" type="button" class="text-slate-400 hover:text-white text-lg font-bold px-2">✕</button>
+            </div>
+            <div class="bg-slate-950 rounded-xl p-3 border border-slate-700 flex items-center justify-between">
+                <div>
+                    <span class="text-[10px] uppercase text-slate-400 font-bold block">Temporizador de Calentamiento</span>
+                    <span id="routine-timer" class="text-2xl font-black font-mono text-yellow-400">05:00</span>
+                </div>
+                <div class="flex gap-1.5">
+                    <button id="btn-routine-start" type="button" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">▶ Iniciar</button>
+                    <button id="btn-routine-reset" type="button" class="px-2.5 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold">↺</button>
+                </div>
+            </div>
+            <ol class="space-y-2 text-xs">
+                <li class="bg-slate-800/80 rounded-xl p-2.5 border border-slate-700 flex items-center justify-between gap-2">
+                    <div>
+                        <p class="font-bold text-emerald-300">1. Entrenador de Bajada (1 min)</p>
+                        <p class="text-[11px] text-slate-300">Clava 5 bajadas seguidas en tu Centro de Visión sin Head Lift.</p>
+                    </div>
+                    <button type="button" data-go-module="tecnica" data-go-action="drill" class="tm-routine-go shrink-0 px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 font-bold text-[11px]">Ir →</button>
+                </li>
+                <li class="bg-slate-800/80 rounded-xl p-2.5 border border-slate-700 flex items-center justify-between gap-2">
+                    <div>
+                        <p class="font-bold text-cyan-300">2. Bola Fantasma 3D (1 min)</p>
+                        <p class="text-[11px] text-slate-300">Repasa 1/2, 1/4 y 3/4 de bola y el efecto de paralaje.</p>
+                    </div>
+                    <button type="button" data-go-module="bandas" data-go-action="ghost3d" class="tm-routine-go shrink-0 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 font-bold text-[11px]">Ir →</button>
+                </li>
+                <li class="bg-slate-800/80 rounded-xl p-2.5 border border-slate-700 flex items-center justify-between gap-2">
+                    <div>
+                        <p class="font-bold text-amber-300">3. Test de 10 Tiros Rectos (3 min)</p>
+                        <p class="text-[11px] text-slate-300">Registra Izq / Centro / Der y confirma tu alineación real.</p>
+                    </div>
+                    <button type="button" data-go-module="tecnica" data-go-action="straight-test" class="tm-routine-go shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold text-[11px]">Ir →</button>
+                </li>
+            </ol>
+        </div>
     </div>
 
     <!-- Modal: Crear Nuevo Jugador -->

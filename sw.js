@@ -2,12 +2,13 @@
    TIRO MAESTRO - SERVICE WORKER (MODO OFFLINE / PWA)
    ========================================== */
 
-const CACHE_NAME = 'tiro-maestro-v10';
+const CACHE_NAME = 'tiro-maestro-v19';
 
 const CORE_ASSETS = [
     './',
     './index.html',
     './manifest.json',
+    './assets/img/ICO.jpeg',
     './css/main.css',
     './js/config.js',
     './js/settings.js',
@@ -20,7 +21,7 @@ const CORE_ASSETS = [
     './modules/diamantes/realism.js',
     './modules/examen/index.html',
     './modules/examen/styles.css',
-    './modules/examen/app.jsx',
+    './modules/examen/app.js',
     './modules/examen/realism.js',
     './modules/entrenamiento/index.html',
     './modules/entrenamiento/styles.css',
@@ -29,9 +30,10 @@ const CORE_ASSETS = [
     './modules/entrenamiento/realism.js',
     './modules/tecnica/index.html',
     './modules/tecnica/styles.css',
-    './modules/tecnica/app.jsx',
+    './modules/tecnica/app.js',
     './modules/tecnica/vision-engine.js',
     './modules/tecnica/realism.js',
+    './modules/tecnica/aim-trainer.js',
     './modules/bandas/index.html',
     './modules/bandas/styles.css',
     './modules/bandas/shared.js',

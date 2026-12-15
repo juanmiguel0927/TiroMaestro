@@ -1,0 +1,735 @@
+/* ==========================================
+   TIRO MAESTRO - EVALUADOR DE TIRO RECTO Y TÉCNICA CON CÁMARA
+   - Selector de cámara (Trasera / Frontal) + Pantalla Full para cámara
+   - Grabación configurable de 10 a 15 seg con reproducción compatible (MP4/WebM)
+   - Cámara lenta (0.25x / 0.5x / 1x) + descarga de video
+   - Evaluación automática por video: Head Lift, Sway, Nivel, Quiet Eye y Error de Paralaje real
+   - Doble Calibración (Tiro Corto vs. Tiro Largo)
+   ========================================== */
+
+(function () {
+    const STORAGE_KEY = 'tiroMaestro_aim_trainer';
+    const VISION_KEY = 'tiroMaestro_tecnica_realism';
+
+    const DEFAULTS = {
+        straightTest: { left: 0, center: 0, right: 0, headLifts: 0, avgScore: 0, evaluatedShots: 0 },
+        shortProfile: null,
+        longProfile: null,
+        recSeconds: 12
+    };
+
+    function loadState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return JSON.parse(JSON.stringify(DEFAULTS));
+            const p = JSON.parse(raw);
+            return {
+                ...DEFAULTS,
+                ...p,
+                straightTest: { ...DEFAULTS.straightTest, ...(p.straightTest || {}) }
+            };
+        } catch (e) {
+            return JSON.parse(JSON.stringify(DEFAULTS));
+        }
+    }
+
+    function saveState(st) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (e) {}
+    }
+
+    function getCurrentVisionResult() {
+        try {
+            const raw = localStorage.getItem(VISION_KEY);
+            const p = raw ? JSON.parse(raw) : null;
+            return p && p.visionResult ? p.visionResult : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function pickBestVideoMime() {
+        if (typeof window.MediaRecorder === 'undefined') return '';
+        const candidates = [
+            'video/mp4;codecs=avc1',
+            'video/mp4',
+            'video/webm;codecs=vp8',
+            'video/webm;codecs=vp9',
+            'video/webm'
+        ];
+        for (const m of candidates) {
+            try {
+                if (MediaRecorder.isTypeSupported(m)) return m;
+            } catch (e) {}
+        }
+        return '';
+    }
+
+    function beep(freq, dur) {
+        try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            const ctx = new AC();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.value = freq;
+            gain.gain.value = 0.08;
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + dur);
+        } catch (e) {}
+    }
+
+    function mount() {
+        const body = document.getElementById('tm-tr-body');
+        if (!body || document.getElementById('tm-aim-trainer-box')) return;
+
+        const Engine = window.TiroMaestroVisionEngine;
+        let state = loadState();
+
+        let stream = null;
+        let facing = 'environment'; // Cámara trasera principal por defecto en celular
+        let selectedDeviceId = '';
+        let mirror = false;
+        let isCamFull = false;
+        let loopId = null;
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let lastVideoUrl = null;
+        let isRecording = false;
+        let recStartTime = 0;
+        let recTimerId = null;
+        let countdownId = null;
+        let lastShotEval = null;
+
+        let telemetry = [];
+        let smoothL = null, smoothR = null;
+
+        const analysisCanvas = document.createElement('canvas');
+        analysisCanvas.width = 200;
+        analysisCanvas.height = 150;
+        const analysisCtx = analysisCanvas.getContext('2d', { willReadFrequently: true });
+
+        const section = document.createElement('div');
+        section.id = 'tm-aim-trainer-box';
+        section.className = 'space-y-3';
+        section.innerHTML = `
+            <!-- EVALUADOR DE TIRO RECTO Y TÉCNICA CON CÁMARA -->
+            <div class="bg-slate-800/90 rounded-xl p-2.5 border border-cyan-500/45 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <span class="font-bold uppercase text-[10px] text-cyan-300 block">🎥 Test de Tiro Recto y Técnica con Cámara</span>
+                        <span class="text-[10px] text-slate-400">Graba 10–15s y evalúa Paralaje real, Head Lift, Sway y Quiet Eye</span>
+                    </div>
+                    <button id="tm-st-reset" type="button" class="text-[10px] text-red-400 hover:underline font-bold shrink-0">↺ Reiniciar</button>
+                </div>
+
+                <!-- Controles principales de cámara y duración -->
+                <div class="flex flex-wrap gap-1.5 items-center">
+                    <button id="tm-st-cam-btn" type="button" class="flex-1 min-w-[120px] py-1.5 px-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 font-bold text-[11px]">📷 Activar Cámara</button>
+                    <select id="tm-st-duration" class="py-1.5 px-2 rounded-lg bg-slate-900 text-white border border-slate-600 text-[11px] font-bold" title="Duración de grabación">
+                        <option value="10">10 seg</option>
+                        <option value="12">12 seg</option>
+                        <option value="15">15 seg</option>
+                    </select>
+                </div>
+
+                <!-- Barra de cámara activa (Trasera/Frontal + Selector + Full Cámara + Grabar) -->
+                <div id="tm-st-cam-bar" class="hidden space-y-1.5">
+                    <div class="flex flex-wrap gap-1.5">
+                        <select id="tm-st-cam-select" class="flex-1 min-w-[130px] bg-slate-900 text-white rounded-lg px-2 py-1.5 border border-slate-600 text-[11px] font-semibold">
+                            <option value="">Cámara trasera / automática</option>
+                        </select>
+                        <button id="tm-st-flip-btn" type="button" class="py-1.5 px-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold text-[11px]" title="Cambiar entre cámara trasera y frontal">🔄 Trasera/Frontal</button>
+                        <button id="tm-st-full-btn" type="button" class="py-1.5 px-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold text-[11px]" title="Cámara a pantalla completa">⛶ Full Cámara</button>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <button id="tm-st-rec-btn" type="button" class="flex-1 py-2 px-2.5 rounded-lg bg-red-600 hover:bg-red-500 font-bold text-[11px]">🔴 Grabar Tiro</button>
+                        <button id="tm-st-delay-btn" type="button" class="flex-1 py-2 px-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 font-bold text-[11px]">⏱️ 3s + Grabar</button>
+                    </div>
+                </div>
+
+                <!-- Vista en vivo + Canvas de análisis (soporta Pantalla Full real) -->
+                <div id="tm-st-live-wrap" class="hidden relative rounded-xl overflow-hidden bg-black aspect-video border border-cyan-500/50">
+                    <video id="tm-st-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                    <canvas id="tm-st-canvas" class="pointer-events-none absolute inset-0 w-full h-full"></canvas>
+                    <span id="tm-st-countdown" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center text-6xl font-black text-yellow-400 bg-black/40">3</span>
+                    <div id="tm-st-rec-badge" class="hidden pointer-events-none absolute top-2 left-2 px-2.5 py-1 rounded-full bg-red-600 text-white text-[11px] font-black animate-pulse">● GRABANDO 0.0s</div>
+                    <!-- Controles flotantes solo en modo Pantalla Full de cámara -->
+                    <div id="tm-st-full-hud" class="hidden absolute bottom-4 left-3 right-3 z-20 flex flex-wrap justify-center gap-2">
+                        <button id="tm-st-full-flip" type="button" class="px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-600 text-white text-xs font-bold">🔄 Cambiar Cámara</button>
+                        <button id="tm-st-full-rec" type="button" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-black shadow-lg">🔴 Grabar</button>
+                        <button id="tm-st-full-delay" type="button" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">⏱️ 3s</button>
+                        <button id="tm-st-full-exit" type="button" class="px-3 py-2 rounded-xl bg-slate-800/90 border border-slate-500 text-white text-xs font-bold">✕ Salir Full</button>
+                    </div>
+                </div>
+
+                <!-- Reproductor de repetición en cámara lenta + Evaluación automática por video -->
+                <div id="tm-st-review-wrap" class="hidden space-y-2 bg-slate-950/90 p-2.5 rounded-xl border border-emerald-500/40">
+                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                        <span class="text-[10px] font-bold uppercase text-emerald-300">🎬 Repetición y Evaluación del Video</span>
+                        <div class="flex items-center gap-1">
+                            <button type="button" data-rate="0.25" class="tm-st-rate px-1.5 py-0.5 rounded bg-slate-800 hover:bg-cyan-600 text-[10px] font-bold">0.25x</button>
+                            <button type="button" data-rate="0.5" class="tm-st-rate px-1.5 py-0.5 rounded bg-cyan-600 text-[10px] font-bold">0.5x</button>
+                            <button type="button" data-rate="1" class="tm-st-rate px-1.5 py-0.5 rounded bg-slate-800 hover:bg-cyan-600 text-[10px] font-bold">1x</button>
+                            <a id="tm-st-dl-video" href="#" download="tiro-maestro-tiro-recto.mp4" class="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold no-underline">⬇ Video</a>
+                        </div>
+                    </div>
+                    <video id="tm-st-replay" controls playsinline muted loop preload="auto" class="w-full rounded-lg bg-black max-h-60"></video>
+                    <p id="tm-st-video-warn" class="hidden text-[10px] text-amber-300"></p>
+
+                    <div id="tm-st-eval-grid" class="grid grid-cols-2 gap-1.5 text-[10px]"></div>
+                    <p id="tm-st-eval-summary" class="text-[11px] font-semibold text-cyan-200 leading-snug"></p>
+                </div>
+
+                <!-- Resultado de la bola tras el tiro grabado -->
+                <div>
+                    <p class="text-[10px] text-slate-300 mb-1.5 font-semibold">Resultado de la bola objetivo (cruza con la evaluación del video):</p>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button id="tm-st-left" type="button" class="py-2 rounded-lg bg-amber-700/85 hover:bg-amber-600 font-bold text-[11px]">⬅️ Falló Izq</button>
+                        <button id="tm-st-center" type="button" class="py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold text-[11px]">🎯 Entró Centro</button>
+                        <button id="tm-st-right" type="button" class="py-2 rounded-lg bg-amber-700/85 hover:bg-amber-600 font-bold text-[11px]">➡️ Falló Der</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-1 text-center text-[10px] bg-slate-950 rounded-lg p-1.5 border border-slate-700 font-bold">
+                    <span class="text-amber-300">Izq: <strong id="tm-st-c-left">0</strong></span>
+                    <span class="text-emerald-400">Centro: <strong id="tm-st-c-center">0</strong></span>
+                    <span class="text-amber-300">Der: <strong id="tm-st-c-right">0</strong></span>
+                    <span class="text-pink-400">H.Lift: <strong id="tm-st-c-hl">0</strong></span>
+                </div>
+                <button id="tm-st-reset-main" type="button" class="w-full py-1.5 rounded-lg bg-red-900/70 hover:bg-red-700 border border-red-500/50 text-red-100 font-bold text-[11px] transition-colors">
+                    ↺ Reiniciar Resultados de Tiros Rectos
+                </button>
+                <p id="tm-st-diag" class="text-[11px] text-cyan-200 leading-snug bg-slate-950/80 p-2 rounded-lg border border-slate-700"></p>
+            </div>
+
+            <!-- Doble Calibración: Tiro Corto vs. Tiro Largo -->
+            <div class="bg-slate-800/85 rounded-xl p-2.5 border border-amber-500/35 space-y-2">
+                <span class="font-bold uppercase text-[10px] text-amber-300 block">📏 Doble Calibración: Tiro Corto vs. Tiro Largo</span>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button id="tm-dc-save-short" type="button" class="py-1.5 px-2 rounded-lg bg-slate-700 hover:bg-emerald-600 font-bold text-[10px]">💾 Guardar como Corto</button>
+                    <button id="tm-dc-save-long" type="button" class="py-1.5 px-2 rounded-lg bg-slate-700 hover:bg-cyan-600 font-bold text-[10px]">💾 Guardar como Largo</button>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+                    <div class="bg-slate-950 rounded-lg p-2 border border-slate-700">
+                        <span class="text-slate-400 block">Tiro Corto (&lt;60 cm)</span>
+                        <strong id="tm-dc-short-val" class="text-emerald-400">Sin guardar</strong>
+                    </div>
+                    <div class="bg-slate-950 rounded-lg p-2 border border-slate-700">
+                        <span class="text-slate-400 block">Tiro Largo (&gt;1.8 m)</span>
+                        <strong id="tm-dc-long-val" class="text-cyan-400">Sin guardar</strong>
+                    </div>
+                </div>
+                <p id="tm-dc-diff" class="text-[10px] text-amber-200 font-semibold"></p>
+            </div>
+        `;
+
+        body.appendChild(section);
+
+        const el = {
+            camBtn: document.getElementById('tm-st-cam-btn'),
+            durationSel: document.getElementById('tm-st-duration'),
+            camBar: document.getElementById('tm-st-cam-bar'),
+            camSelect: document.getElementById('tm-st-cam-select'),
+            flipBtn: document.getElementById('tm-st-flip-btn'),
+            fullBtn: document.getElementById('tm-st-full-btn'),
+            recBtn: document.getElementById('tm-st-rec-btn'),
+            delayBtn: document.getElementById('tm-st-delay-btn'),
+            liveWrap: document.getElementById('tm-st-live-wrap'),
+            video: document.getElementById('tm-st-video'),
+            canvas: document.getElementById('tm-st-canvas'),
+            countdown: document.getElementById('tm-st-countdown'),
+            recBadge: document.getElementById('tm-st-rec-badge'),
+            fullHud: document.getElementById('tm-st-full-hud'),
+            fullFlip: document.getElementById('tm-st-full-flip'),
+            fullRec: document.getElementById('tm-st-full-rec'),
+            fullDelay: document.getElementById('tm-st-full-delay'),
+            fullExit: document.getElementById('tm-st-full-exit'),
+            reviewWrap: document.getElementById('tm-st-review-wrap'),
+            replay: document.getElementById('tm-st-replay'),
+            videoWarn: document.getElementById('tm-st-video-warn'),
+            dlVideo: document.getElementById('tm-st-dl-video'),
+            rateBtns: section.querySelectorAll('.tm-st-rate'),
+            evalGrid: document.getElementById('tm-st-eval-grid'),
+            evalSummary: document.getElementById('tm-st-eval-summary'),
+            btnLeft: document.getElementById('tm-st-left'),
+            btnCenter: document.getElementById('tm-st-center'),
+            btnRight: document.getElementById('tm-st-right'),
+            btnReset: document.getElementById('tm-st-reset'),
+            cLeft: document.getElementById('tm-st-c-left'),
+            cCenter: document.getElementById('tm-st-c-center'),
+            cRight: document.getElementById('tm-st-c-right'),
+            cHL: document.getElementById('tm-st-c-hl'),
+            diag: document.getElementById('tm-st-diag'),
+            saveShort: document.getElementById('tm-dc-save-short'),
+            saveLong: document.getElementById('tm-dc-save-long'),
+            shortVal: document.getElementById('tm-dc-short-val'),
+            longVal: document.getElementById('tm-dc-long-val'),
+            diff: document.getElementById('tm-dc-diff')
+        };
+
+        el.durationSel.value = String(state.recSeconds || 12);
+
+        const stCamPlaceholder = document.createComment('tm-st-cam-placeholder');
+        function setCamFull(enable) {
+            isCamFull = enable;
+            if (enable) {
+                if (el.liveWrap.parentNode && el.liveWrap.parentNode !== document.body) {
+                    el.liveWrap.parentNode.insertBefore(stCamPlaceholder, el.liveWrap);
+                    document.body.appendChild(el.liveWrap);
+                }
+                el.liveWrap.className = 'fixed inset-0 z-[9999] bg-black w-screen h-[100dvh] rounded-none border-none overflow-hidden';
+                el.fullHud.classList.remove('hidden');
+            } else {
+                if (stCamPlaceholder.parentNode) {
+                    stCamPlaceholder.parentNode.insertBefore(el.liveWrap, stCamPlaceholder);
+                    stCamPlaceholder.parentNode.removeChild(stCamPlaceholder);
+                }
+                el.liveWrap.className = 'relative rounded-xl overflow-hidden bg-black aspect-video border border-cyan-500/50';
+                el.fullHud.classList.add('hidden');
+            }
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'tiro-maestro:immersive', active: enable }, '*');
+            }
+        }
+
+        async function populateCameras() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const cams = devices.filter((d) => d.kind === 'videoinput');
+                el.camSelect.innerHTML = '';
+                cams.forEach((cam, idx) => {
+                    const opt = document.createElement('option');
+                    opt.value = cam.deviceId;
+                    opt.textContent = cam.label || `Cámara ${idx + 1}`;
+                    if (selectedDeviceId && cam.deviceId === selectedDeviceId) opt.selected = true;
+                    el.camSelect.appendChild(opt);
+                });
+            } catch (e) {}
+        }
+
+        function stopCamera() {
+            if (isCamFull) setCamFull(false);
+            clearInterval(countdownId);
+            clearTimeout(recTimerId);
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                try { mediaRecorder.stop(); } catch (e) {}
+            }
+            isRecording = false;
+            if (loopId) { cancelAnimationFrame(loopId); loopId = null; }
+            if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+            el.video.srcObject = null;
+            el.liveWrap.classList.add('hidden');
+            el.camBar.classList.add('hidden');
+            el.recBadge.classList.add('hidden');
+            el.camBtn.textContent = '📷 Activar Cámara';
+        }
+
+        function evaluateTelemetry() {
+            if (telemetry.length < 5) {
+                lastShotEval = null;
+                el.evalGrid.innerHTML = '<div class="col-span-2 text-amber-300">No se detectó el rostro con suficiente claridad en el video. Asegura buena luz frontal.</div>';
+                el.evalSummary.textContent = 'Revisa la repetición en cámara lenta arriba.';
+                return;
+            }
+
+            const baseCount = Math.max(3, Math.floor(telemetry.length * 0.25));
+            const baseSlice = telemetry.slice(0, baseCount);
+            const baseY = baseSlice.reduce((a, t) => a + t.midY, 0) / baseCount;
+            const baseX = baseSlice.reduce((a, t) => a + t.midX, 0) / baseCount;
+            const avgHalfIpd = telemetry.reduce((a, t) => a + t.halfIpd, 0) / telemetry.length;
+
+            let maxLiftNorm = 0, maxSwayNorm = 0, steadyCount = 0, tiltSum = 0, offsetMmSum = 0;
+
+            for (let i = 0; i < telemetry.length; i++) {
+                const t = telemetry[i];
+                const lift = baseY - t.midY;
+                if (lift > maxLiftNorm) maxLiftNorm = lift;
+                const sway = Math.abs(t.midX - baseX);
+                if (sway > maxSwayNorm) maxSwayNorm = sway;
+                tiltSum += Math.abs(t.tiltDeg);
+                offsetMmSum += t.offsetMm;
+                if (i > 0) {
+                    const stepMove = Math.hypot(t.midX - telemetry[i - 1].midX, t.midY - telemetry[i - 1].midY);
+                    if (stepMove < 0.014) steadyCount += 1;
+                }
+            }
+
+            const liftPct = Number((maxLiftNorm * 100).toFixed(1));
+            const hasHeadLift = liftPct > 2.8;
+            const swayMm = Number(((maxSwayNorm / Math.max(0.02, avgHalfIpd)) * 31.5).toFixed(1));
+            const hasSway = swayMm > 5.0;
+            const avgTilt = Number((tiltSum / telemetry.length).toFixed(1));
+            const headLevelOk = avgTilt <= 3.5;
+            const quietEyePct = Math.round((steadyCount / Math.max(1, telemetry.length - 1)) * 100);
+            const avgOffsetMm = Number((offsetMmSum / telemetry.length).toFixed(1));
+
+            // Error de paralaje REAL medido por video contra tu Centro de Visión calibrado
+            const savedVC = getCurrentVisionResult();
+            const targetMm = savedVC ? savedVC.offsetMm : 0;
+            const parallaxErrorMm = Number((avgOffsetMm - targetMm).toFixed(1));
+            const hasParallaxErr = Math.abs(parallaxErrorMm) > 3.5;
+
+            let score = 100;
+            if (hasHeadLift) score -= Math.min(35, Math.round((liftPct - 2.5) * 6));
+            if (hasSway) score -= Math.min(20, Math.round((swayMm - 4) * 3));
+            if (hasParallaxErr) score -= Math.min(20, Math.round((Math.abs(parallaxErrorMm) - 3) * 3));
+            if (!headLevelOk) score -= Math.min(15, Math.round((avgTilt - 3) * 4));
+            if (quietEyePct < 70) score -= Math.round((70 - quietEyePct) * 0.25);
+            score = Math.max(20, Math.min(100, score));
+
+            lastShotEval = { score, hasHeadLift, liftPct, hasSway, swayMm, avgTilt, headLevelOk, quietEyePct, avgOffsetMm, parallaxErrorMm, hasParallaxErr };
+
+            const st = state.straightTest;
+            if (hasHeadLift) st.headLifts = (st.headLifts || 0) + 1;
+            const prevN = st.evaluatedShots || 0;
+            st.avgScore = Math.round(((st.avgScore || 0) * prevN + score) / (prevN + 1));
+            st.evaluatedShots = prevN + 1;
+            saveState(state);
+
+            el.evalGrid.innerHTML = `
+                <div class="bg-slate-900 rounded-lg p-1.5 border border-slate-700">
+                    <span class="text-slate-400 block">Error de Paralaje (Video)</span>
+                    <strong class="${hasParallaxErr ? 'text-amber-400' : 'text-emerald-400'}">${parallaxErrorMm > 0 ? '+' : ''}${parallaxErrorMm} mm ${hasParallaxErr ? '⚠️ Desviado' : '✅ En eje'}</strong>
+                </div>
+                <div class="bg-slate-900 rounded-lg p-1.5 border border-slate-700">
+                    <span class="text-slate-400 block">Head Lift (Cabeza)</span>
+                    <strong class="${hasHeadLift ? 'text-red-400' : 'text-emerald-400'}">${hasHeadLift ? `❌ Subió ${liftPct}%` : `✅ Firme (${liftPct}%)`}</strong>
+                </div>
+                <div class="bg-slate-900 rounded-lg p-1.5 border border-slate-700">
+                    <span class="text-slate-400 block">Sway / Nivel / Quiet</span>
+                    <strong class="${hasSway || !headLevelOk ? 'text-amber-400' : 'text-cyan-300'}">±${swayMm}mm • ${avgTilt}° • ${quietEyePct}%</strong>
+                </div>
+                <div class="bg-slate-900 rounded-lg p-1.5 border border-slate-700">
+                    <span class="text-slate-400 block">Nota Técnica</span>
+                    <strong class="${score >= 85 ? 'text-emerald-400' : (score >= 65 ? 'text-amber-300' : 'text-red-400')}">${score} / 100 pts</strong>
+                </div>
+            `;
+
+            const tips = [];
+            if (hasParallaxErr) tips.push(`Paralaje real de ${parallaxErrorMm > 0 ? '+' : ''}${parallaxErrorMm} mm respecto a tu Centro de Visión (${targetMm} mm).`);
+            if (hasHeadLift) tips.push('Levantaste la cabeza antes de terminar el follow-through.');
+            if (hasSway) tips.push(`Desvío lateral de cabeza de ${swayMm} mm.`);
+            if (!headLevelOk) tips.push(`Cabeza inclinada ${avgTilt}°.`);
+            if (tips.length === 0) tips.push('¡Tiro biomecánicamente limpio! Sin paralaje ni Head Lift.');
+
+            el.evalSummary.textContent = tips.join(' ');
+            render();
+        }
+
+        function startRecording() {
+            if (!stream || isRecording) return;
+            const maxSec = Number(el.durationSel.value) || 12;
+            state.recSeconds = maxSec;
+            saveState(state);
+
+            isRecording = true;
+            telemetry = [];
+            recordedChunks = [];
+            recStartTime = performance.now();
+            el.recBadge.classList.remove('hidden');
+            el.recBtn.textContent = '⏹ Detener';
+            el.fullRec.textContent = '⏹ Detener';
+            el.reviewWrap.classList.add('hidden');
+            el.videoWarn.classList.add('hidden');
+            beep(880, 0.1);
+
+            const chosenMime = pickBestVideoMime();
+            if (typeof window.MediaRecorder !== 'undefined') {
+                try {
+                    mediaRecorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+                    mediaRecorder.ondataavailable = (ev) => {
+                        if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+                    };
+                    mediaRecorder.onstop = () => {
+                        if (isCamFull) setCamFull(false);
+                        el.reviewWrap.classList.remove('hidden');
+                        if (recordedChunks.length > 0) {
+                            const finalMime = (mediaRecorder && mediaRecorder.mimeType) || chosenMime || 'video/webm';
+                            const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+                            if (lastVideoUrl) URL.revokeObjectURL(lastVideoUrl);
+                            const blob = new Blob(recordedChunks, { type: finalMime });
+                            lastVideoUrl = URL.createObjectURL(blob);
+
+                            el.replay.pause();
+                            el.replay.muted = true;
+                            el.replay.src = lastVideoUrl;
+                            el.replay.load();
+                            el.replay.onloadedmetadata = () => {
+                                el.replay.playbackRate = 0.5;
+                                el.replay.play().catch(() => {});
+                            };
+                            el.replay.onerror = () => {
+                                el.videoWarn.textContent = 'Tu navegador no pudo reproducir el formato directamente, pero puedes descargarlo con "⬇ Video".';
+                                el.videoWarn.classList.remove('hidden');
+                            };
+                            el.dlVideo.href = lastVideoUrl;
+                            el.dlVideo.download = `tiro-maestro-tiro-recto.${ext}`;
+                        }
+                        evaluateTelemetry();
+                    };
+                    // Sin timeslice pequeño para evitar archivos WebM corruptos en algunos celulares
+                    mediaRecorder.start();
+                } catch (e) {
+                    mediaRecorder = null;
+                }
+            }
+
+            recTimerId = setTimeout(() => stopRecording(), maxSec * 1000);
+        }
+
+        function stopRecording() {
+            if (!isRecording) return;
+            clearTimeout(recTimerId);
+            isRecording = false;
+            el.recBadge.classList.add('hidden');
+            el.recBtn.textContent = '🔴 Grabar Tiro';
+            el.fullRec.textContent = '🔴 Grabar';
+            beep(520, 0.12);
+
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+            } else {
+                if (isCamFull) setCamFull(false);
+                el.reviewWrap.classList.remove('hidden');
+                evaluateTelemetry();
+            }
+        }
+
+        let lastTick = 0;
+        function drawLoop(ts) {
+            if (!stream) { loopId = null; return; }
+            loopId = requestAnimationFrame(drawLoop);
+            if (ts - lastTick < 90) return;
+            lastTick = ts;
+
+            const v = el.video;
+            if (!v.videoWidth || !v.videoHeight) return;
+
+            analysisCtx.save();
+            analysisCtx.clearRect(0, 0, analysisCanvas.width, analysisCanvas.height);
+            if (mirror) { analysisCtx.translate(analysisCanvas.width, 0); analysisCtx.scale(-1, 1); }
+            analysisCtx.drawImage(v, 0, 0, analysisCanvas.width, analysisCanvas.height);
+            analysisCtx.restore();
+
+            const c = el.canvas;
+            if (c.width !== c.clientWidth || c.height !== c.clientHeight) {
+                c.width = c.clientWidth || 640;
+                c.height = c.clientHeight || 360;
+            }
+            const ctx = c.getContext('2d');
+            const W = c.width, H = c.height;
+            ctx.clearRect(0, 0, W, H);
+
+            ctx.strokeStyle = 'rgba(52, 211, 153, 0.8)';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke();
+
+            const det = Engine ? Engine.detectFromCanvas(analysisCanvas, analysisCtx) : null;
+            if (det) {
+                const a = det.engine === 'mediapipe' ? 0.45 : 0.32;
+                if (!smoothL) { smoothL = { ...det.eyeL }; smoothR = { ...det.eyeR }; }
+                else {
+                    smoothL.x += (det.eyeL.x - smoothL.x) * a; smoothL.y += (det.eyeL.y - smoothL.y) * a;
+                    smoothR.x += (det.eyeR.x - smoothR.x) * a; smoothR.y += (det.eyeR.y - smoothR.y) * a;
+                }
+                const lx = smoothL.x * W, ly = smoothL.y * H;
+                const rx = smoothR.x * W, ry = smoothR.y * H;
+                const midXNorm = (smoothL.x + smoothR.x) / 2;
+                const midYNorm = (smoothL.y + smoothR.y) / 2;
+                const halfIpdNorm = Math.max(0.02, (smoothR.x - smoothL.x) / 2);
+                const tiltDeg = (Math.atan2(ry - ly, rx - lx) * 180) / Math.PI;
+                const offsetMm = ((0.5 - midXNorm) / halfIpdNorm) * 31.5;
+
+                ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(rx, ry); ctx.stroke();
+
+                if (isRecording) {
+                    const maxSec = Number(el.durationSel.value) || 12;
+                    const elapsed = ((performance.now() - recStartTime) / 1000).toFixed(1);
+                    el.recBadge.textContent = `● GRABANDO ${elapsed}s / ${maxSec}s`;
+                    telemetry.push({ midX: midXNorm, midY: midYNorm, halfIpd: halfIpdNorm, tiltDeg, offsetMm });
+
+                    if (telemetry.length >= 3) {
+                        const baseY = telemetry[0].midY * H;
+                        const lifting = (telemetry[0].midY - midYNorm) > 0.028;
+                        ctx.strokeStyle = lifting ? '#ef4444' : '#34d399';
+                        ctx.setLineDash([5, 4]);
+                        ctx.beginPath(); ctx.moveTo(0, baseY); ctx.lineTo(W, baseY); ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                }
+            }
+        }
+
+        async function startCamera(deviceId) {
+            stopCamera();
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+            if (Engine) Engine.initMediaPipe();
+
+            const constraints = deviceId
+                ? { video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }
+                : { video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+
+            try {
+                stream = await navigator.mediaDevices.getUserMedia(constraints);
+            } catch (e) {
+                try { stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+                catch (e2) { return; }
+            }
+
+            el.video.srcObject = stream;
+            const tr = stream.getVideoTracks()[0];
+            if (tr && tr.getSettings) {
+                const s = tr.getSettings();
+                if (s.deviceId) selectedDeviceId = s.deviceId;
+                mirror = s.facingMode === 'user';
+            }
+            el.video.style.transform = mirror ? 'scaleX(-1)' : 'none';
+            await populateCameras();
+
+            el.liveWrap.classList.remove('hidden');
+            el.camBar.classList.remove('hidden');
+            el.camBtn.textContent = '⏹ Apagar Cámara';
+            loopId = requestAnimationFrame(drawLoop);
+        }
+
+        function triggerDelayedRec() {
+            if (!stream || isRecording) return;
+            clearInterval(countdownId);
+            let s = 3;
+            el.countdown.textContent = String(s);
+            el.countdown.classList.remove('hidden');
+            beep(660, 0.06);
+            countdownId = setInterval(() => {
+                s -= 1;
+                if (s <= 0) { clearInterval(countdownId); el.countdown.classList.add('hidden'); startRecording(); }
+                else { el.countdown.textContent = String(s); beep(660, 0.06); }
+            }, 1000);
+        }
+
+        function render() {
+            const st = state.straightTest;
+            const total = st.left + st.center + st.right;
+            el.cLeft.textContent = st.left;
+            el.cCenter.textContent = st.center;
+            el.cRight.textContent = st.right;
+            el.cHL.textContent = st.headLifts || 0;
+
+            if (total === 0) {
+                el.diag.textContent = 'Activa la cámara (trasera o frontal), graba tu tiro recto (10–15s) y registra el resultado para medir paralaje real y técnica.';
+            } else {
+                const pctCenter = Math.round((st.center / total) * 100);
+                const bias = st.right - st.left;
+                const hlNote = (st.headLifts || 0) > 0 ? ` ⚠️ Head Lift en ${st.headLifts} tiro(s).` : '';
+                const scoreNote = st.evaluatedShots > 0 ? ` (Técnica prom.: ${st.avgScore}/100)` : '';
+
+                if (pctCenter >= 80 && total >= 5) {
+                    el.diag.innerHTML = `✅ <strong>${st.center}/${total} (${pctCenter}%) al centro${scoreNote}:</strong> Centro de Visión y mecánica muy sólidos.${hlNote}`;
+                } else if (bias >= 2) {
+                    const mm = Math.min(6, Math.max(2, bias * 1.5)).toFixed(1);
+                    el.diag.innerHTML = `➡️ <strong>Fallas hacia la DERECHA (${st.right}/${total})${scoreNote}:</strong> ${lastShotEval && lastShotEval.hasHeadLift ? 'hubo Head Lift; mantén la cabeza abajo.' : `desplaza tu barbilla ~<strong>${mm} mm a la IZQUIERDA</strong>.`}${hlNote}`;
+                } else if (bias <= -2) {
+                    const mm = Math.min(6, Math.max(2, Math.abs(bias) * 1.5)).toFixed(1);
+                    el.diag.innerHTML = `⬅️ <strong>Fallas hacia la IZQUIERDA (${st.left}/${total})${scoreNote}:</strong> ${lastShotEval && lastShotEval.hasHeadLift ? 'hubo Head Lift; mantén la cabeza abajo.' : `desplaza tu barbilla ~<strong>${mm} mm a la DERECHA</strong>.`}${hlNote}`;
+                } else {
+                    el.diag.innerHTML = `⚖️ <strong>Fallos repartidos (${st.left} izq / ${st.right} der • ${pctCenter}% centro)${scoreNote}:</strong> revisa la repetición en cámara lenta.${hlNote}`;
+                }
+            }
+
+            el.shortVal.textContent = state.shortProfile
+                ? `${state.shortProfile.offsetPct > 0 ? '+' : ''}${state.shortProfile.offsetPct}% (${state.shortProfile.offsetMm > 0 ? '+' : ''}${state.shortProfile.offsetMm} mm)`
+                : 'Sin guardar';
+            el.longVal.textContent = state.longProfile
+                ? `${state.longProfile.offsetPct > 0 ? '+' : ''}${state.longProfile.offsetPct}% (${state.longProfile.offsetMm > 0 ? '+' : ''}${state.longProfile.offsetMm} mm)`
+                : 'Sin guardar';
+
+            if (state.shortProfile && state.longProfile) {
+                const deltaMm = Number((state.longProfile.offsetMm - state.shortProfile.offsetMm).toFixed(1));
+                el.diff.textContent = Math.abs(deltaMm) <= 2.0
+                    ? `✓ Estable entre corta y larga distancia (${deltaMm} mm).`
+                    : `⚠️ Variación de ${deltaMm > 0 ? '+' : ''}${deltaMm} mm en tiros largos.`;
+            } else {
+                el.diff.textContent = 'Guarda ambos perfiles (Corto y Largo) para detectar variación por convergencia.';
+            }
+
+            saveState(state);
+        }
+
+        function flipCamera() {
+            selectedDeviceId = '';
+            facing = facing === 'environment' ? 'user' : 'environment';
+            startCamera('');
+        }
+
+        el.camBtn.addEventListener('click', () => { if (stream) stopCamera(); else startCamera(selectedDeviceId || ''); });
+        el.camSelect.addEventListener('change', (e) => { selectedDeviceId = e.target.value; startCamera(selectedDeviceId); });
+        el.flipBtn.addEventListener('click', flipCamera);
+        el.fullBtn.addEventListener('click', () => setCamFull(!isCamFull));
+        el.recBtn.addEventListener('click', () => { if (isRecording) stopRecording(); else startRecording(); });
+        el.delayBtn.addEventListener('click', triggerDelayedRec);
+
+        el.fullFlip.addEventListener('click', flipCamera);
+        el.fullRec.addEventListener('click', () => { if (isRecording) stopRecording(); else startRecording(); });
+        el.fullDelay.addEventListener('click', triggerDelayedRec);
+        el.fullExit.addEventListener('click', () => setCamFull(false));
+
+        el.durationSel.addEventListener('change', (e) => { state.recSeconds = Number(e.target.value); saveState(state); });
+
+        el.rateBtns.forEach((b) => {
+            b.addEventListener('click', () => {
+                el.replay.playbackRate = Number(b.dataset.rate);
+                el.rateBtns.forEach((x) => x.classList.toggle('bg-cyan-600', x === b));
+                el.rateBtns.forEach((x) => x.classList.toggle('bg-slate-800', x !== b));
+            });
+        });
+
+        el.btnLeft.addEventListener('click', () => { state.straightTest.left += 1; render(); });
+        el.btnCenter.addEventListener('click', () => { state.straightTest.center += 1; render(); });
+        el.btnRight.addEventListener('click', () => { state.straightTest.right += 1; render(); });
+        function resetStraightResults() {
+            state.straightTest = { left: 0, center: 0, right: 0, headLifts: 0, avgScore: 0, evaluatedShots: 0 };
+            lastShotEval = null;
+            el.reviewWrap.classList.add('hidden');
+            render();
+        }
+        el.btnReset.addEventListener('click', resetStraightResults);
+        const btnResetMain = document.getElementById('tm-st-reset-main');
+        if (btnResetMain) btnResetMain.addEventListener('click', resetStraightResults);
+
+        el.saveShort.addEventListener('click', () => {
+            const cur = getCurrentVisionResult();
+            if (!cur) { el.diff.textContent = 'Primero guarda una evaluación de Centro de Visión arriba (💾 Guardar).'; return; }
+            state.shortProfile = { offsetPct: cur.offsetPct, offsetMm: cur.offsetMm, date: cur.date };
+            render();
+        });
+
+        el.saveLong.addEventListener('click', () => {
+            const cur = getCurrentVisionResult();
+            if (!cur) { el.diff.textContent = 'Primero guarda una evaluación de Centro de Visión arriba (💾 Guardar).'; return; }
+            state.longProfile = { offsetPct: cur.offsetPct, offsetMm: cur.offsetMm, date: cur.date };
+            render();
+        });
+
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isCamFull) setCamFull(false); });
+        window.addEventListener('beforeunload', stopCamera);
+        render();
+
+        // Acceso directo desde la Rutina de 5 min (#tm-action=straight-test): inicia cámara en Full Cámara automáticamente
+        function handleStraightAction() {
+            if ((window.location.hash || '').includes('tm-action=straight-test')) {
+                startCamera(selectedDeviceId || '').then(() => {
+                    if (stream) setCamFull(true);
+                });
+            }
+        }
+        handleStraightAction();
+        window.addEventListener('hashchange', handleStraightAction);
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(mount, 60));
+    else setTimeout(mount, 60);
+})();

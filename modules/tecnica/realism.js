@@ -146,6 +146,7 @@
         let digitalZoom = 1;
         let guideX = 50;
         let isVisionFull = false;
+        let isCameraFull = false;
         let countdownTimer = null;
 
         let autoLoopId = null;
@@ -158,10 +159,13 @@
         let recentOffsets = [];
         let autoCaptureEnabled = true;
 
-        // Estado del Entrenador de Bajada (Memoria Muscular)
+        // Estado del Entrenador de Bajada (Memoria Muscular + Detector Head Lift)
         let drillReps = 0;
         let drillHoldFrames = 0;
-        let drillLocked = false; // Evita contar doble hasta que salga/vuelva a bajar
+        let drillLocked = false;
+        let drillBaselineY = null;
+        let headLiftCount = 0;
+        let headLiftAlertFrames = 0;
 
         // Estado del Test de Parpadeo Alterno
         let blinkStep = 0;
@@ -201,9 +205,25 @@
                                 <p id="tm-vc-saved-badge" class="text-[10px] text-slate-300"></p>
                             </div>
                             <div class="flex items-center gap-1.5">
+                                <button id="tm-vc-help-btn" type="button" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold text-[11px]" title="Qué significa Nivel, Dist, Altura, Cabeza y Eje">❓ Guía</button>
                                 <button id="tm-vc-compare-btn" type="button" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold text-[11px]" title="Comparar Antes vs. Después">📊 Antes/Después</button>
                                 <button id="tm-vc-full-btn" type="button" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold text-[11px]" title="Ampliar a pantalla completa">⛶ Full</button>
                             </div>
+                        </div>
+
+                        <!-- Guía clara de conceptos: Nivel, Dist, Altura, Cabeza, Eje -->
+                        <div id="tm-vc-help-box" class="hidden bg-slate-950/95 border border-cyan-500/45 rounded-xl p-2.5 space-y-1.5 text-[11px] text-slate-200 leading-snug">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold uppercase text-[10px] text-cyan-300">📖 ¿Qué significa cada indicador para llegar al 100%?</span>
+                                <button id="tm-vc-help-close" type="button" class="text-slate-400 hover:text-white font-bold text-xs">✕</button>
+                            </div>
+                            <ul class="space-y-1 pl-1">
+                                <li><strong class="text-emerald-300">Nivel:</strong> El celular debe estar horizontal (sin inclinación lateral <code>≤ ±3°</code>) para que la medición de tu cabeza sea real.</li>
+                                <li><strong class="text-sky-300">Dist (Distancia):</strong> Qué tan cerca o lejos está tu rostro de la cámara; ni muy lejos ni pegado para que detecte bien tus pupilas.</li>
+                                <li><strong class="text-amber-300">Altura:</strong> Tus ojos deben quedar a la misma altura vertical que el <strong>punto rojo</strong> en pantalla.</li>
+                                <li><strong class="text-purple-300">Cabeza:</strong> Ambos ojos deben estar horizontales (sin ladear la cabeza hacia un hombro, <code>≤ ±2.5°</code>).</li>
+                                <li><strong class="text-pink-300">Eje:</strong> La línea verde central debe pasar por el rango de tus ojos / ojo dominante; ahí es donde se identifica tu <strong>Centro de Visión</strong>.</li>
+                            </ul>
                         </div>
 
                         <!-- 3 Modos: Automático | Entrenar Bajada | Manual 5 Puntos -->
@@ -276,7 +296,8 @@
                                 <select id="tm-vc-camera-select" class="flex-1 min-w-[130px] bg-slate-900 text-white rounded-lg px-2 py-1.5 border border-slate-600 text-[11px] font-semibold">
                                     <option value="">Cámara automática</option>
                                 </select>
-                                <button id="tm-vc-flip-btn" type="button" class="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold" title="Cambiar cámara frontal / trasera">🔄</button>
+                                <button id="tm-vc-flip-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-[11px] font-bold" title="Cambiar entre cámara trasera y frontal">🔄 Trasera/Frontal</button>
+                                <button id="tm-vc-cam-full-btn" type="button" class="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold" title="Cámara a pantalla completa">⛶ Full Cámara</button>
                                 <button id="tm-vc-mirror-btn" type="button" class="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold" title="Espejo horizontal">🪞</button>
                                 <label id="tm-vc-autocap-wrap" class="flex items-center gap-1 text-[10px] bg-slate-900 px-2 py-1.5 rounded-lg border border-slate-600 cursor-pointer">
                                     <input id="tm-vc-autocap-chk" type="checkbox" checked class="accent-emerald-400"> Auto-Foto
@@ -294,6 +315,17 @@
                             <canvas id="tm-vc-overlay" class="pointer-events-none absolute inset-0 w-full h-full"></canvas>
                             <div id="tm-vc-target-dot" class="pointer-events-none absolute top-[38%] -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-white bg-red-600/90 shadow-[0_0_14px_#ef4444]" style="left:50%;"></div>
                             <span id="tm-vc-countdown" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center text-6xl font-black text-yellow-400 bg-black/35">5</span>
+                            <!-- Controles flotantes exclusivos en Pantalla Full de Cámara -->
+                            <div id="tm-vc-camfull-hud" class="hidden absolute top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    <button id="tm-vc-cf-flip" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-500 text-white text-xs font-bold shadow-lg">🔄 Trasera/Frontal</button>
+                                    <button id="tm-vc-cf-mirror" type="button" class="px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-500 text-white text-xs font-bold shadow-lg">🪞</button>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button id="tm-vc-cf-snap" type="button" class="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-lg">📸 Capturar</button>
+                                    <button id="tm-vc-cf-exit" type="button" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold shadow-lg">✕ Salir Full</button>
+                                </div>
+                            </div>
                             <div id="tm-vc-auto-hud" class="pointer-events-none absolute bottom-1.5 left-2 right-2 bg-black/80 rounded-lg px-2.5 py-1.5 space-y-1">
                                 <div class="flex justify-between text-[10px] font-bold">
                                     <span id="tm-vc-live-readout" class="text-emerald-300">Iniciando detector de iris...</span>
@@ -360,6 +392,9 @@
                         <div id="tm-tr-phase" class="text-center py-1.5 rounded-lg bg-slate-950 font-bold text-emerald-300 border border-slate-700">
                             Listo para practicar ritmo suave
                         </div>
+                        <div id="tm-tr-quiet-eye" class="mt-1.5 text-center py-1 px-2 rounded-lg bg-indigo-950/80 border border-indigo-500/40 text-[11px] font-semibold text-cyan-300">
+                            👁️ Quiet Eye: mantén los ojos fijos 1.0–1.5s en el punto de contacto antes de tirar
+                        </div>
                     </div>
                 </div>
             </div>
@@ -374,6 +409,7 @@
             arrow: document.getElementById('tm-tr-arrow'),
             play: document.getElementById('tm-tr-play'),
             phase: document.getElementById('tm-tr-phase'),
+            quietEye: document.getElementById('tm-tr-quiet-eye'),
             rBack: document.getElementById('tm-r-back'),
             rCue: document.getElementById('tm-r-cue'),
             rSet: document.getElementById('tm-r-set'),
@@ -386,6 +422,15 @@
             eyeBtns: panel.querySelectorAll('.tm-tr-eye'),
             engineBadge: document.getElementById('tm-vc-engine-badge'),
             savedBadge: document.getElementById('tm-vc-saved-badge'),
+            helpBtn: document.getElementById('tm-vc-help-btn'),
+            helpBox: document.getElementById('tm-vc-help-box'),
+            helpClose: document.getElementById('tm-vc-help-close'),
+            camFullBtn: document.getElementById('tm-vc-cam-full-btn'),
+            camFullHud: document.getElementById('tm-vc-camfull-hud'),
+            cfFlip: document.getElementById('tm-vc-cf-flip'),
+            cfMirror: document.getElementById('tm-vc-cf-mirror'),
+            cfSnap: document.getElementById('tm-vc-cf-snap'),
+            cfExit: document.getElementById('tm-vc-cf-exit'),
             compareBtn: document.getElementById('tm-vc-compare-btn'),
             compareBox: document.getElementById('tm-vc-compare-box'),
             compareClose: document.getElementById('tm-vc-compare-close'),
@@ -603,18 +648,45 @@
         function runStep(index) {
             if (!cadenceRunning) return;
             const steps = [
-                { label: '1. Péndulo atrás suave...', ms: state.backswingMs, freq: 440 },
-                { label: '2. Pausa en bola blanca (apunta)', ms: state.pauseCueMs, freq: 520 },
-                { label: '3. PAUSA FINAL ATRÁS (Set / Pause)', ms: state.setPauseMs, freq: 660 },
-                { label: '4. ¡ACELERA Y FOLLOW-THROUGH!', ms: state.followMs, freq: 880 }
+                { label: '1. Péndulo atrás suave...', eye: '👁️ Ojos: confirma el punto exacto en la BOLA OBJETIVO', ms: state.backswingMs, freq: 440 },
+                { label: '2. Pausa en bola blanca (apunta)', eye: '👁️ Ojos: verifica el punto de golpeo en la BOLA BLANCA', ms: state.pauseCueMs, freq: 520 },
+                { label: '3. PAUSA FINAL ATRÁS (Set / Pause)', eye: '🎯 QUIET EYE: fija 100% la mirada en el punto de contacto', ms: state.setPauseMs, freq: 660 },
+                { label: '4. ¡ACELERA Y FOLLOW-THROUGH!', eye: '🛑 NO LEVANTES LA CABEZA — mantén la vista en el contacto', ms: state.followMs, freq: 880 }
             ];
             const s = steps[index % steps.length];
             el.phase.textContent = s.label;
+            if (el.quietEye) el.quietEye.textContent = s.eye;
             tone(s.freq, 0.08);
             cadenceTimeout = setTimeout(() => runStep(index + 1), s.ms);
         }
 
-        // --- Pantalla Completa ---
+        // --- Pantalla completa exclusiva de la CÁMARA (portal directo a document.body para evitar recorte por backdrop-filter/overflow) ---
+        const camPlaceholder = document.createComment('tm-cam-placeholder');
+        function setCameraFull(enable) {
+            isCameraFull = enable;
+            if (enable) {
+                if (el.camWrap.parentNode && el.camWrap.parentNode !== document.body) {
+                    el.camWrap.parentNode.insertBefore(camPlaceholder, el.camWrap);
+                    document.body.appendChild(el.camWrap);
+                }
+                el.camWrap.className = 'fixed inset-0 z-[9999] bg-black w-screen h-[100dvh] rounded-none border-none overflow-hidden';
+                el.camFullHud.classList.remove('hidden');
+                el.camFullBtn.textContent = '✕ Salir Full';
+            } else {
+                if (camPlaceholder.parentNode) {
+                    camPlaceholder.parentNode.insertBefore(el.camWrap, camPlaceholder);
+                    camPlaceholder.parentNode.removeChild(camPlaceholder);
+                }
+                el.camWrap.className = 'relative rounded-xl overflow-hidden bg-black aspect-video border border-slate-600';
+                el.camFullHud.classList.add('hidden');
+                el.camFullBtn.textContent = '⛶ Full Cámara';
+            }
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'tiro-maestro:immersive', active: enable || isVisionFull }, '*');
+            }
+        }
+
+        // --- Pantalla Completa del Panel ---
         function setVisionFull(enable) {
             isVisionFull = enable;
             if (enable) {
@@ -667,6 +739,7 @@
         }
 
         function stopCamera() {
+            if (isCameraFull) setCameraFull(false);
             stopAutoLoop();
             clearInterval(countdownTimer);
             el.countdown.classList.add('hidden');
@@ -791,42 +864,79 @@
 
             drawBinocularPreview(offsetPct);
 
-            // --- MODO ENTRENADOR DE BAJADA (MEMORIA MUSCULAR) ---
+            // --- MODO ENTRENADOR DE BAJADA (MEMORIA MUSCULAR + DETECTOR HEAD LIFT) ---
             if (mode === 'drill') {
                 const targetMm = state.visionResult ? state.visionResult.offsetMm : 0;
                 const diffMm = Math.abs(offsetMm - targetMm);
                 const headOk = Math.abs(tiltDeg) <= 3.5;
                 const inZone = diffMm <= 3.5 && headOk;
+                const midYNow = (smoothEyeL.y + smoothEyeR.y) / 2;
 
-                // Banda objetivo verde alrededor del Centro de Visión objetivo
                 const targetX = midX + (targetMm / 31.5) * halfIpd;
                 octx.fillStyle = inZone ? 'rgba(16, 185, 129, 0.28)' : 'rgba(245, 158, 11, 0.18)';
                 octx.fillRect(targetX - 14, 0, 28, OH);
 
+                // Línea horizontal de referencia de altura (Head Lift)
+                if (drillBaselineY !== null) {
+                    const baseYpx = drillBaselineY * OH;
+                    octx.strokeStyle = headLiftAlertFrames > 0 ? '#ef4444' : 'rgba(56, 189, 248, 0.7)';
+                    octx.setLineDash([4, 4]);
+                    octx.beginPath(); octx.moveTo(0, baseYpx); octx.lineTo(OW, baseYpx); octx.stroke();
+                    octx.setLineDash([]);
+                }
+
                 if (inZone) {
                     if (!drillLocked) {
-                        drillHoldFrames = Math.min(10, drillHoldFrames + 1);
-                        if (drillHoldFrames >= 10) {
-                            drillLocked = true;
-                            drillReps += 1;
-                            if (drillReps > state.drillBestReps) {
-                                state.drillBestReps = drillReps;
-                                saveState(state);
+                        if (drillHoldFrames === 0) drillBaselineY = midYNow;
+                        // Detectar levantamiento prematuro de cabeza (sube más de 3.2% del alto)
+                        if (drillBaselineY !== null && (drillBaselineY - midYNow) > 0.032) {
+                            headLiftCount += 1;
+                            headLiftAlertFrames = 14;
+                            drillHoldFrames = 0;
+                            drillBaselineY = midYNow;
+                            tone(190, 0.22);
+                        } else {
+                            drillHoldFrames = Math.min(10, drillHoldFrames + 1);
+                            if (drillHoldFrames >= 10) {
+                                drillLocked = true;
+                                drillReps += 1;
+                                if (drillReps > state.drillBestReps) {
+                                    state.drillBestReps = drillReps;
+                                    saveState(state);
+                                }
+                                tone(1046, 0.14);
+                                el.drillReps.textContent = `${drillReps} reps`;
+                                el.drillBest.textContent = `Récord: ${state.drillBestReps} • Head Lift: ${headLiftCount}`;
                             }
-                            tone(1046, 0.14);
-                            el.drillReps.textContent = `${drillReps} reps`;
-                            el.drillBest.textContent = `Récord: ${state.drillBestReps}`;
                         }
                     }
-                    el.liveReadout.textContent = drillLocked
-                        ? '✓ ¡CLAVADO! Levántate y baja de nuevo para la siguiente rep'
-                        : `✓ En zona (${offsetMm > 0 ? '+' : ''}${offsetMm} mm) — Mantén firme...`;
+                    el.liveReadout.textContent = headLiftAlertFrames > 0
+                        ? `⚠️ ¡HEAD LIFT DETECTADO! No levantes la cabeza (${headLiftCount})`
+                        : (drillLocked
+                            ? '✓ ¡CLAVADO SIN LEVANTAR! Levántate y baja de nuevo'
+                            : `✓ En zona (${offsetMm > 0 ? '+' : ''}${offsetMm} mm) — Mantén cabeza quieta...`);
                 } else {
                     drillHoldFrames = 0;
-                    if (diffMm > 8) drillLocked = false; // Salió de zona -> listo para próxima bajada
+                    drillBaselineY = null;
+                    if (diffMm > 8) drillLocked = false;
                     el.liveReadout.textContent = !headOk
                         ? `⚠️ Nivela cabeza (${tiltDeg}°) • Error: ${diffMm.toFixed(1)} mm`
                         : `Ajusta ${offsetMm > targetMm ? 'izq' : 'der'} (${diffMm.toFixed(1)} mm del objetivo)`;
+                }
+
+                if (headLiftAlertFrames > 0) {
+                    headLiftAlertFrames -= 1;
+                    octx.save();
+                    octx.strokeStyle = '#ef4444';
+                    octx.lineWidth = 6;
+                    octx.strokeRect(3, 3, OW - 6, OH - 6);
+                    octx.fillStyle = 'rgba(127, 29, 29, 0.88)';
+                    octx.beginPath(); octx.roundRect(OW * 0.12, OH * 0.62, OW * 0.76, 30, 8); octx.fill();
+                    octx.fillStyle = '#fecaca';
+                    octx.font = 'bold 12px sans-serif';
+                    octx.textAlign = 'center';
+                    octx.fillText('🛑 ¡HEAD LIFT! Mantén la cabeza abajo al golpear', OW / 2, OH * 0.62 + 20);
+                    octx.restore();
                 }
 
                 const pct = Math.round((drillHoldFrames / 10) * 100);
@@ -984,6 +1094,7 @@
         }
 
         function openImageForMeasurement(offCanvas, autoPoints) {
+            if (isCameraFull) setCameraFull(false);
             capturedBitmap = offCanvas;
             measurePoints = Array.isArray(autoPoints) ? autoPoints : [];
             lastAnalysis = null;
@@ -1302,6 +1413,13 @@
         el.autoCapChk.addEventListener('change', (e) => { autoCaptureEnabled = e.target.checked; stableFrames = 0; });
 
         el.blinkBtn.addEventListener('click', () => { blinkStep = blinkStep === 0 ? 1 : 0; renderBlinkWizard(); });
+        el.helpBtn.addEventListener('click', () => el.helpBox.classList.toggle('hidden'));
+        el.helpClose.addEventListener('click', () => el.helpBox.classList.add('hidden'));
+        el.camFullBtn.addEventListener('click', () => setCameraFull(!isCameraFull));
+        el.cfExit.addEventListener('click', () => setCameraFull(false));
+        el.cfFlip.addEventListener('click', () => { selectedDeviceId = ''; currentFacing = currentFacing === 'environment' ? 'user' : 'environment'; startCamera(''); });
+        el.cfMirror.addEventListener('click', () => { mirrorVideo = !mirrorVideo; applyVideoTransform(); });
+        el.cfSnap.addEventListener('click', () => captureFrame(false));
         el.compareBtn.addEventListener('click', () => { el.compareBox.classList.toggle('hidden'); renderCompareBox(); });
         el.compareClose.addEventListener('click', () => el.compareBox.classList.add('hidden'));
 
@@ -1378,7 +1496,12 @@
 
         el.dlResBtn.addEventListener('click', exportReportPng);
 
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isVisionFull) setVisionFull(false); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (isCameraFull) setCameraFull(false);
+                else if (isVisionFull) setVisionFull(false);
+            }
+        });
         window.addEventListener('beforeunload', () => {
             stopCadence(); stopCamera();
             if (isVisionFull && window.parent && window.parent !== window) {
@@ -1388,6 +1511,28 @@
 
         setMode('auto');
         render();
+
+        // Acceso directo desde la Rutina de 5 min (ej. #tm-action=drill o #tm-action=straight-test)
+        function handleDeepAction() {
+            const hash = window.location.hash || '';
+            if (hash.includes('tm-action=drill')) {
+                state.open = true;
+                setMode('drill');
+                render();
+                startCamera(selectedDeviceId || '').then(() => {
+                    if (cameraStream) setCameraFull(true);
+                });
+            } else if (hash.includes('tm-action=straight-test')) {
+                state.open = true;
+                render();
+                setTimeout(() => {
+                    const box = document.getElementById('tm-aim-trainer-box');
+                    if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 180);
+            }
+        }
+        handleDeepAction();
+        window.addEventListener('hashchange', handleDeepAction);
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
