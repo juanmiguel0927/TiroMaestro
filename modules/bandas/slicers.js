@@ -1,5 +1,5 @@
         /* =========================================
-           CÓDIGO APP 1: GENERADOR ABPC (GOLD MASTER)
+           CÓDIGO APP 1: DIAMOND SLICER (GOLD MASTER)
            ========================================= */
         window.isAutoContrast = false;
         let mode = 'sheet'; 
@@ -371,7 +371,7 @@
                  }
             };
 
-            addHeader(`ORDEN DE PRODUCCIÓN ABPC - ${calc.stripsToPrint.length} UNIDADES`);
+            addHeader(`ORDEN DE PRODUCCIÓN DIAMOND SLICER - ${calc.stripsToPrint.length} UNIDADES`);
             addFooter(1);
 
             calc.stripsToPrint.forEach((strip, i) => {

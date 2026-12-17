@@ -78,12 +78,108 @@
                 tmUsers.push({ id: Date.now(), name, progress: {}, notes: {} });
                 localStorage.setItem('tm_users', JSON.stringify(tmUsers));
             }
+
+            // Sincronizar con Entrenamientos
+            const trainProfiles = safeJson('tiroMaestroProfiles_v1', {});
+            const existsTrain = Object.keys(trainProfiles).some((k) => k.toLowerCase() === name.toLowerCase());
+            if (!existsTrain) {
+                trainProfiles[name] = {
+                    config: { selectedDays: ['Lunes', 'Miércoles', 'Viernes'] },
+                    progress: { points: 0, level: 1 }
+                };
+                localStorage.setItem('tiroMaestroProfiles_v1', JSON.stringify(trainProfiles));
+            }
         } catch (e) {}
     }
 
     function getState() {
         const state = discoverUsers();
+        if (state.activeUser) {
+            syncUserToModules(state.activeUser);
+        }
         saveState(state);
+        return state;
+    }
+
+    function userSlug(name) {
+        const clean = String(name || '').trim().toLowerCase();
+        return clean ? clean.replace(/[^a-z0-9áéíóúñ_-]/gi, '_') : '';
+    }
+
+    function resetUserProgress(name) {
+        const clean = String(name || '').trim();
+        if (!clean) return;
+        const slug = userSlug(clean);
+        try {
+            // 1. Examen Pool
+            localStorage.removeItem(`bu_scores_${clean}`);
+            localStorage.removeItem(`bu_notes_${clean}`);
+            localStorage.removeItem(`bu_history_${clean}`);
+            // 2. Entrenamientos
+            const trainProfiles = safeJson('tiroMaestroProfiles_v1', {});
+            Object.keys(trainProfiles).forEach((k) => {
+                if (k.toLowerCase() === clean.toLowerCase()) {
+                    const days = (trainProfiles[k] && trainProfiles[k].config && trainProfiles[k].config.selectedDays) || ['Lunes', 'Miércoles', 'Viernes'];
+                    trainProfiles[k] = { config: { selectedDays: days }, progress: { points: 0, level: 1 } };
+                }
+            });
+            localStorage.setItem('tiroMaestroProfiles_v1', JSON.stringify(trainProfiles));
+            // 3. Técnica (curso)
+            const tmUsers = safeJson('tm_users', []);
+            if (Array.isArray(tmUsers)) {
+                tmUsers.forEach((u) => {
+                    if (u && u.name && u.name.toLowerCase() === clean.toLowerCase()) {
+                        u.progress = {};
+                        u.notes = {};
+                        u.completedDrills = [];
+                    }
+                });
+                localStorage.setItem('tm_users', JSON.stringify(tmUsers));
+            }
+            // 4. Centro de Visión, Tiros Rectos y Diamantes (por usuario y base)
+            ['tiroMaestro_tecnica_realism', 'tiroMaestro_aim_trainer', 'tiroMaestro_diamantes_flashcards', 'tiroMaestro_diamantes_realism'].forEach((base) => {
+                if (slug) localStorage.removeItem(`${base}__${slug}`);
+                localStorage.removeItem(base);
+            });
+            localStorage.removeItem('billarSavedShots');
+            localStorage.removeItem('tiroMaestro_bandas_xp');
+        } catch (e) {}
+    }
+
+    function deleteUser(name) {
+        const clean = String(name || '').trim();
+        if (!clean) return getState();
+        const state = getState();
+        state.users = state.users.filter((u) => u.toLowerCase() !== clean.toLowerCase());
+        if (state.activeUser && state.activeUser.toLowerCase() === clean.toLowerCase()) {
+            state.activeUser = state.users[0] || null;
+        }
+        saveState(state);
+        try {
+            // Eliminar en Examen Pool
+            const buList = safeJson('bu_users_list', []).filter((u) => String(u).toLowerCase() !== clean.toLowerCase());
+            localStorage.setItem('bu_users_list', JSON.stringify(buList));
+            if ((localStorage.getItem('bu_current_user') || '').toLowerCase() === clean.toLowerCase()) {
+                if (state.activeUser) localStorage.setItem('bu_current_user', state.activeUser);
+                else localStorage.removeItem('bu_current_user');
+            }
+            // Eliminar en Entrenamientos
+            const trainProfiles = safeJson('tiroMaestroProfiles_v1', {});
+            Object.keys(trainProfiles).forEach((k) => {
+                if (k.toLowerCase() === clean.toLowerCase()) delete trainProfiles[k];
+            });
+            localStorage.setItem('tiroMaestroProfiles_v1', JSON.stringify(trainProfiles));
+            // Eliminar en Técnica
+            const tmUsers = safeJson('tm_users', []).filter((u) => !(u && u.name && u.name.toLowerCase() === clean.toLowerCase()));
+            localStorage.setItem('tm_users', JSON.stringify(tmUsers));
+            // Eliminar claves por usuario (Centro de Visión, Tiros Rectos, Flashcards)
+            const slug = userSlug(clean);
+            if (slug) {
+                ['tiroMaestro_tecnica_realism', 'tiroMaestro_aim_trainer', 'tiroMaestro_diamantes_flashcards', 'tiroMaestro_diamantes_realism'].forEach((base) => {
+                    localStorage.removeItem(`${base}__${slug}`);
+                });
+            }
+        } catch (e) {}
         return state;
     }
 
@@ -211,6 +307,7 @@
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
+        try { localStorage.setItem('tiroMaestro_last_backup', String(Date.now())); } catch (e) {}
         return payload.keysCount;
     }
 
@@ -240,6 +337,9 @@
     window.TiroMaestroProfile = {
         getState,
         setActiveUser,
+        deleteUser,
+        resetUserProgress,
+        userSlug,
         getDashboardStats,
         exportAllBackup,
         importAllBackup

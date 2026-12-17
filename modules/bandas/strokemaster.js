@@ -260,7 +260,7 @@
 
             doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(148, 163, 184);
             const pageHeight = doc.internal.pageSize.getHeight();
-            doc.text("DISEÑADO POR JUAN MIGUEL RIOS REDONDO © 2026 - STROKEMASTER PRO", pageWidth/2, pageHeight - 15, {align:'center'});
+            doc.text(`DISEÑADO POR JUAN MIGUEL RIOS REDONDO © ${new Date().getFullYear()} - STROKEMASTER PRO`, pageWidth/2, pageHeight - 15, {align:'center'});
 
             doc.save("StrokeMaster_Pro_Guia_Tecnica.pdf");
         }

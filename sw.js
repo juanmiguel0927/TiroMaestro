@@ -2,7 +2,7 @@
    TIRO MAESTRO - SERVICE WORKER (MODO OFFLINE / PWA)
    ========================================== */
 
-const CACHE_NAME = 'tiro-maestro-v25';
+const CACHE_NAME = 'tiro-maestro-v36';
 
 const CORE_ASSETS = [
     './',
@@ -10,6 +10,7 @@ const CORE_ASSETS = [
     './manifest.json',
     './assets/img/ICO.jpeg',
     './css/main.css',
+    './css/tm-theme.css',
     './js/config.js',
     './js/settings.js',
     './js/profile.js',

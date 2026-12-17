@@ -10,7 +10,18 @@
    ========================================== */
 
 (function () {
-    const STORAGE_KEY = 'tiroMaestro_tecnica_realism';
+    function getActiveUserSlug() {
+        try {
+            const p = JSON.parse(localStorage.getItem('tiroMaestro_profile') || 'null');
+            const name = p && p.activeUser ? String(p.activeUser).trim().toLowerCase() : '';
+            return name ? name.replace(/[^a-z0-9áéíóúñ_-]/gi, '_') : '';
+        } catch (e) { return ''; }
+    }
+    const BASE_STORAGE_KEY = 'tiroMaestro_tecnica_realism';
+    function getStorageKey() {
+        const slug = getActiveUserSlug();
+        return slug ? `${BASE_STORAGE_KEY}__${slug}` : BASE_STORAGE_KEY;
+    }
     const DEFAULTS = {
         backswingMs: 650,
         pauseCueMs: 350,
@@ -42,7 +53,9 @@
 
     function loadState() {
         try {
-            const raw = localStorage.getItem(STORAGE_KEY);
+            const key = getStorageKey();
+            let raw = localStorage.getItem(key);
+            if (!raw && key !== BASE_STORAGE_KEY) raw = localStorage.getItem(BASE_STORAGE_KEY);
             if (!raw) return JSON.parse(JSON.stringify(DEFAULTS));
             const parsed = JSON.parse(raw);
             return {
@@ -57,7 +70,7 @@
     }
 
     function saveState(st) {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (e) {}
+        try { localStorage.setItem(getStorageKey(), JSON.stringify(st)); } catch (e) {}
     }
 
     function tone(freq, dur) {
@@ -177,11 +190,39 @@
         let autoSeries = [];
         let autoCooldownUntil = 0;
 
-        // Guía por Voz en Español (TTS) para trabajar a Distancia Larga (1.5–2.0 m)
+        // Guía por Voz en Español (Mobile-safe: Android Chrome / iOS Safari / WebView + puente a ventana principal)
         let lastSpokenText = '';
         let lastSpokenAt = 0;
+        let localVoices = [];
+        let activeUtt = null;
+        let speechUnlocked = false;
+        function loadLocalVoices() {
+            if (typeof window.speechSynthesis === 'undefined') return;
+            try { localVoices = window.speechSynthesis.getVoices() || []; } catch (e) {}
+        }
+        if (typeof window.speechSynthesis !== 'undefined') {
+            loadLocalVoices();
+            window.speechSynthesis.onvoiceschanged = loadLocalVoices;
+        }
+        function unlockSpeech() {
+            if (speechUnlocked) return;
+            speechUnlocked = true;
+            if (typeof window.speechSynthesis === 'undefined') return;
+            try {
+                loadLocalVoices();
+                const u = new SpeechSynthesisUtterance('');
+                u.volume = 0; u.lang = 'es-ES';
+                window.speechSynthesis.speak(u);
+            } catch (e) {}
+        }
+        function cancelVoice() {
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'tiro-maestro:speak-cancel' }, '*');
+            }
+            try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+        }
         function speakVoice(text, force = false) {
-            if (!state.voiceEnabled || !text || typeof window.speechSynthesis === 'undefined') return;
+            if (!state.voiceEnabled || !text) return;
             const now = performance.now();
             const clean = String(text).replace(/[^\w\sáéíóúñÁÉÍÓÚÑ.,%+-]/g, '').trim();
             if (!clean) return;
@@ -191,12 +232,37 @@
             }
             lastSpokenText = clean;
             lastSpokenAt = now;
+
+            // Si estamos dentro del shell principal (iframe), delegar a window.parent (evita bloqueos de iframe en móviles)
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'tiro-maestro:speak', text: clean, force: !!force }, '*');
+                return;
+            }
+            if (typeof window.speechSynthesis === 'undefined') return;
+            const synth = window.speechSynthesis;
+            const doSpeak = () => {
+                try {
+                    if (synth.paused) synth.resume();
+                    if (!localVoices.length) loadLocalVoices();
+                    const v = localVoices.find((x) => /^es-(CO|MX|US|ES|419)/i.test(x.lang))
+                           || localVoices.find((x) => /^es/i.test(x.lang)) || null;
+                    const u = new SpeechSynthesisUtterance(clean);
+                    if (v) u.voice = v;
+                    u.lang = v ? v.lang : 'es-ES';
+                    u.rate = 1.02;
+                    u.volume = 1;
+                    activeUtt = u;
+                    u.onend = u.onerror = () => { if (activeUtt === u) activeUtt = null; };
+                    synth.speak(u);
+                } catch (e) {}
+            };
             try {
-                if (force) window.speechSynthesis.cancel();
-                const u = new SpeechSynthesisUtterance(clean);
-                u.lang = 'es-ES';
-                u.rate = 1.05;
-                window.speechSynthesis.speak(u);
+                if (force && (synth.speaking || synth.pending)) {
+                    synth.cancel();
+                    setTimeout(doSpeak, 70);
+                } else {
+                    doSpeak();
+                }
             } catch (e) {}
         }
 
@@ -363,6 +429,7 @@
                                 <label class="flex items-center gap-1 text-[10px] bg-slate-900 px-2 py-1.5 rounded-lg border border-slate-600 cursor-pointer" title="Guía por voz en español para distancia larga">
                                     <input id="tm-vc-voice-chk" type="checkbox" checked class="accent-cyan-400"> 🔊 Voz
                                 </label>
+                                <button id="tm-vc-voice-test" type="button" class="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-cyan-600 text-[10px] font-bold" title="Probar y activar voz en celular">▶ Voz</button>
                             </div>
                             <div class="grid grid-cols-2 gap-2 text-[10px] text-slate-300">
                                 <label>Zoom (<span id="tm-vc-zoom-val">1.0</span>x)<input id="tm-vc-zoom" type="range" min="1" max="3" step="0.1" value="1" class="w-full accent-emerald-400"></label>
@@ -462,14 +529,14 @@
                         <div class="grid grid-cols-2 gap-2 mb-2 text-[11px]">
                             <label>Atrás (<span id="tm-v-back">650</span>ms)<input id="tm-r-back" type="range" min="300" max="1200" step="50" class="w-full accent-purple-400"></label>
                             <label>Pausa bola (<span id="tm-v-cue">350</span>ms)<input id="tm-r-cue" type="range" min="150" max="800" step="50" class="w-full accent-purple-400"></label>
-                            <label>Set/Pause (<span id="tm-v-set">550</span>ms)<input id="tm-r-set" type="range" min="200" max="1200" step="50" class="w-full accent-emerald-400"></label>
-                            <label>Follow (<span id="tm-v-fol">300</span>ms)<input id="tm-r-fol" type="range" min="150" max="600" step="50" class="w-full accent-amber-400"></label>
+                            <label>Pausa final (<span id="tm-v-set">550</span>ms)<input id="tm-r-set" type="range" min="200" max="1200" step="50" class="w-full accent-emerald-400"></label>
+                            <label>Acompañam. (<span id="tm-v-fol">300</span>ms)<input id="tm-r-fol" type="range" min="150" max="600" step="50" class="w-full accent-amber-400"></label>
                         </div>
                         <div id="tm-tr-phase" class="text-center py-1.5 rounded-lg bg-slate-950 font-bold text-emerald-300 border border-slate-700">
                             Listo para practicar ritmo suave
                         </div>
                         <div id="tm-tr-quiet-eye" class="mt-1.5 text-center py-1 px-2 rounded-lg bg-indigo-950/80 border border-indigo-500/40 text-[11px] font-semibold text-cyan-300">
-                            👁️ Quiet Eye: mantén los ojos fijos 1.0–1.5s en el punto de contacto antes de tirar
+                            👁️ Mirada Fija: mantén los ojos fijos 1.0–1.5s en el punto de contacto antes de tirar
                         </div>
                     </div>
                 </div>
@@ -823,8 +890,8 @@
             const steps = [
                 { label: '1. Péndulo atrás suave...', eye: '👁️ Ojos: confirma el punto exacto en la BOLA OBJETIVO', ms: state.backswingMs, freq: 440 },
                 { label: '2. Pausa en bola blanca (apunta)', eye: '👁️ Ojos: verifica el punto de golpeo en la BOLA BLANCA', ms: state.pauseCueMs, freq: 520 },
-                { label: '3. PAUSA FINAL ATRÁS (Set / Pause)', eye: '🎯 QUIET EYE: fija 100% la mirada en el punto de contacto', ms: state.setPauseMs, freq: 660 },
-                { label: '4. ¡ACELERA Y FOLLOW-THROUGH!', eye: '🛑 NO LEVANTES LA CABEZA — mantén la vista en el contacto', ms: state.followMs, freq: 880 }
+                { label: '3. PAUSA FINAL ATRÁS', eye: '🎯 MIRADA FIJA: fija 100% la mirada en el punto de contacto', ms: state.setPauseMs, freq: 660 },
+                { label: '4. ¡ACELERA Y ACOMPAÑA EL GOLPE!', eye: '🛑 NO LEVANTES LA CABEZA — mantén la vista en el contacto', ms: state.followMs, freq: 880 }
             ];
             const s = steps[index % steps.length];
             el.phase.textContent = s.label;
@@ -1890,8 +1957,18 @@
             el.voiceChk.addEventListener('change', (e) => {
                 state.voiceEnabled = e.target.checked;
                 saveState(state);
-                if (state.voiceEnabled) speakVoice('Guía por voz activada.', true);
-                else if (typeof window.speechSynthesis !== 'undefined') window.speechSynthesis.cancel();
+                if (state.voiceEnabled) { unlockSpeech(); speakVoice('Guía por voz activada.', true); }
+                else cancelVoice();
+            });
+        }
+        const voiceTestBtn = document.getElementById('tm-vc-voice-test');
+        if (voiceTestBtn) {
+            voiceTestBtn.addEventListener('click', () => {
+                state.voiceEnabled = true;
+                if (el.voiceChk) el.voiceChk.checked = true;
+                saveState(state);
+                unlockSpeech();
+                speakVoice('Voz activada en celular. Aléjate a un metro y medio.', true);
             });
         }
 
@@ -1987,7 +2064,7 @@
             if (measurePoints.length === 5) redrawMeasurement();
         }));
         el.fullBtn.addEventListener('click', () => setVisionFull(!isVisionFull));
-        el.camBtn.addEventListener('click', () => { if (cameraStream) stopCamera(false); else startCamera(selectedDeviceId || '', false); });
+        el.camBtn.addEventListener('click', () => { unlockSpeech(); if (cameraStream) stopCamera(false); else startCamera(selectedDeviceId || '', false); });
         el.uploadBtn.addEventListener('click', () => el.uploadInput.click());
         el.uploadInput.addEventListener('change', (e) => { loadUploadedPhoto(e.target.files[0]); e.target.value = ''; });
         el.camSelect.addEventListener('change', (e) => { selectedDeviceId = e.target.value; startCamera(selectedDeviceId, isCameraFull); });
@@ -2089,12 +2166,19 @@
         setMode('auto');
         render();
 
-        // Acceso directo desde la Rutina de 5 min (ej. #tm-action=drill o #tm-action=straight-test)
+        // Acceso directo desde la Rutina de 5 min / Plan Semanal (#tm-action=drill | vision-auto | straight-test)
         function handleDeepAction() {
             const hash = window.location.hash || '';
             if (hash.includes('tm-action=drill')) {
                 state.open = true;
                 setMode('drill');
+                render();
+                startCamera(selectedDeviceId || '').then(() => {
+                    if (cameraStream) setCameraFull(true);
+                });
+            } else if (hash.includes('tm-action=vision-auto')) {
+                state.open = true;
+                setMode('auto');
                 render();
                 startCamera(selectedDeviceId || '').then(() => {
                     if (cameraStream) setCameraFull(true);

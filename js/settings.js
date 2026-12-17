@@ -5,9 +5,10 @@
 (function () {
     const STORAGE_KEY = 'tiroMaestro_settings';
     const DEFAULT_SETTINGS = {
-        darkMode: true,
+        darkMode: false,
         cloth: 'animated',
-        audioMuted: false
+        audioMuted: false,
+        defaultLightMigrated: true
     };
 
     const CLOTH_PRESETS = [
@@ -21,7 +22,13 @@
     function load() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
-            return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_SETTINGS };
+            if (!raw) return { ...DEFAULT_SETTINGS };
+            const parsed = JSON.parse(raw);
+            // Migración única para asegurar que la plataforma inicie en Modo Claro por defecto
+            if (!parsed.defaultLightMigrated) {
+                return { ...DEFAULT_SETTINGS, ...parsed, darkMode: false, defaultLightMigrated: true };
+            }
+            return { ...DEFAULT_SETTINGS, ...parsed };
         } catch (e) {
             return { ...DEFAULT_SETTINGS };
         }

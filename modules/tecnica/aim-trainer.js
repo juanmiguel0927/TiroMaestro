@@ -8,8 +8,23 @@
    ========================================== */
 
 (function () {
-    const STORAGE_KEY = 'tiroMaestro_aim_trainer';
-    const VISION_KEY = 'tiroMaestro_tecnica_realism';
+    function getAimUserSlug() {
+        try {
+            const p = JSON.parse(localStorage.getItem('tiroMaestro_profile') || 'null');
+            const name = p && p.activeUser ? String(p.activeUser).trim().toLowerCase() : '';
+            return name ? name.replace(/[^a-z0-9áéíóúñ_-]/gi, '_') : '';
+        } catch (e) { return ''; }
+    }
+    const BASE_STORAGE_KEY = 'tiroMaestro_aim_trainer';
+    const BASE_VISION_KEY = 'tiroMaestro_tecnica_realism';
+    function getStorageKey() {
+        const slug = getAimUserSlug();
+        return slug ? `${BASE_STORAGE_KEY}__${slug}` : BASE_STORAGE_KEY;
+    }
+    function getVisionKey() {
+        const slug = getAimUserSlug();
+        return slug ? `${BASE_VISION_KEY}__${slug}` : BASE_VISION_KEY;
+    }
 
     const DEFAULTS = {
         straightTest: { left: 0, center: 0, right: 0, headLifts: 0, avgScore: 0, evaluatedShots: 0 },
@@ -20,7 +35,9 @@
 
     function loadState() {
         try {
-            const raw = localStorage.getItem(STORAGE_KEY);
+            const key = getStorageKey();
+            let raw = localStorage.getItem(key);
+            if (!raw && key !== BASE_STORAGE_KEY) raw = localStorage.getItem(BASE_STORAGE_KEY);
             if (!raw) return JSON.parse(JSON.stringify(DEFAULTS));
             const p = JSON.parse(raw);
             return {
@@ -34,12 +51,14 @@
     }
 
     function saveState(st) {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (e) {}
+        try { localStorage.setItem(getStorageKey(), JSON.stringify(st)); } catch (e) {}
     }
 
     function getCurrentVisionResult() {
         try {
-            const raw = localStorage.getItem(VISION_KEY);
+            const vk = getVisionKey();
+            let raw = localStorage.getItem(vk);
+            if (!raw && vk !== BASE_VISION_KEY) raw = localStorage.getItem(BASE_VISION_KEY);
             const p = raw ? JSON.parse(raw) : null;
             return p && p.visionResult ? p.visionResult : null;
         } catch (e) {
@@ -120,7 +139,7 @@
                 <div class="flex items-center justify-between gap-2">
                     <div>
                         <span class="font-bold uppercase text-[10px] text-cyan-300 block">🎥 Test de Tiro Recto y Técnica con Cámara</span>
-                        <span class="text-[10px] text-slate-400">Graba 10–15s y evalúa Paralaje real, Head Lift, Sway y Quiet Eye</span>
+                        <span class="text-[10px] text-slate-400">Graba 10–15s y evalúa Paralaje real, Levant. Cabeza, Balanceo y Mirada Fija</span>
                     </div>
                     <button id="tm-st-reset" type="button" class="text-[10px] text-red-400 hover:underline font-bold shrink-0">↺ Reiniciar</button>
                 </div>
@@ -140,6 +159,7 @@
                     <label class="flex items-center gap-1 py-1.5 px-2 rounded-lg bg-slate-900 border border-slate-600 text-[10px] font-bold text-cyan-200 cursor-pointer" title="Guía y órdenes por voz en tiempo real">
                         <input id="tm-st-voice" type="checkbox" checked class="accent-cyan-400"> 🔊 Voz
                     </label>
+                    <button id="tm-st-voice-test" type="button" class="py-1.5 px-2 rounded-lg bg-slate-700 hover:bg-cyan-600 text-[10px] font-bold" title="Probar y activar voz en celular">▶ Voz</button>
                 </div>
 
                 <!-- Barra de cámara activa (Trasera/Frontal + Selector + Full Cámara + Grabar) -->
@@ -204,7 +224,7 @@
                     <span class="text-amber-300">Izq: <strong id="tm-st-c-left">0</strong></span>
                     <span class="text-emerald-400">Centro: <strong id="tm-st-c-center">0</strong></span>
                     <span class="text-amber-300">Der: <strong id="tm-st-c-right">0</strong></span>
-                    <span class="text-pink-400">H.Lift: <strong id="tm-st-c-hl">0</strong></span>
+                    <span class="text-pink-400">L.Cabeza: <strong id="tm-st-c-hl">0</strong></span>
                 </div>
                 <div class="flex gap-1.5">
                     <button id="tm-st-undo" type="button" class="py-1.5 px-3 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold text-[11px] transition-colors">
@@ -371,15 +391,52 @@
                 }
             });
         }
+        let aimVoices = [];
+        let aimActiveUtt = null;
+        let aimSpeechUnlocked = false;
+        function loadAimVoices() {
+            if (typeof window.speechSynthesis === 'undefined') return;
+            try { aimVoices = window.speechSynthesis.getVoices() || []; } catch (e) {}
+        }
+        if (typeof window.speechSynthesis !== 'undefined') {
+            loadAimVoices();
+            window.speechSynthesis.onvoiceschanged = loadAimVoices;
+        }
+        function unlockAimSpeech() {
+            if (aimSpeechUnlocked) return;
+            aimSpeechUnlocked = true;
+            if (typeof window.speechSynthesis === 'undefined') return;
+            try {
+                loadAimVoices();
+                const u = new SpeechSynthesisUtterance('');
+                u.volume = 0; u.lang = 'es-ES';
+                window.speechSynthesis.speak(u);
+            } catch (e) {}
+        }
         if (voiceChk) {
             voiceChk.addEventListener('change', (e) => {
                 voiceEnabled = e.target.checked;
-                if (!voiceEnabled && typeof window.speechSynthesis !== 'undefined') window.speechSynthesis.cancel();
+                if (voiceEnabled) {
+                    unlockAimSpeech();
+                    speakAim('Guía por voz activada.', true);
+                } else {
+                    if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'tiro-maestro:speak-cancel' }, '*');
+                    if (typeof window.speechSynthesis !== 'undefined') window.speechSynthesis.cancel();
+                }
+            });
+        }
+        const voiceTestBtn = document.getElementById('tm-st-voice-test');
+        if (voiceTestBtn) {
+            voiceTestBtn.addEventListener('click', () => {
+                voiceEnabled = true;
+                if (voiceChk) voiceChk.checked = true;
+                unlockAimSpeech();
+                speakAim('Voz activada. Ubica tu codo en la línea amarilla y el taco horizontal.', true);
             });
         }
 
         function speakAim(text, force = false) {
-            if (!voiceEnabled || !text || typeof window.speechSynthesis === 'undefined') return;
+            if (!voiceEnabled || !text) return;
             const now = performance.now();
             if (!force) {
                 if (text === lastSpokenAim && now - lastSpokenAimAt < 4500) return;
@@ -387,12 +444,35 @@
             }
             lastSpokenAim = text;
             lastSpokenAimAt = now;
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'tiro-maestro:speak', text, force: !!force }, '*');
+                return;
+            }
+            if (typeof window.speechSynthesis === 'undefined') return;
+            const synth = window.speechSynthesis;
+            const doSpeak = () => {
+                try {
+                    if (synth.paused) synth.resume();
+                    if (!aimVoices.length) loadAimVoices();
+                    const v = aimVoices.find((x) => /^es-(CO|MX|US|ES|419)/i.test(x.lang))
+                           || aimVoices.find((x) => /^es/i.test(x.lang)) || null;
+                    const u = new SpeechSynthesisUtterance(text);
+                    if (v) u.voice = v;
+                    u.lang = v ? v.lang : 'es-ES';
+                    u.rate = 1.02;
+                    u.volume = 1;
+                    aimActiveUtt = u;
+                    u.onend = u.onerror = () => { if (aimActiveUtt === u) aimActiveUtt = null; };
+                    synth.speak(u);
+                } catch (e) {}
+            };
             try {
-                if (force) window.speechSynthesis.cancel();
-                const u = new SpeechSynthesisUtterance(text);
-                u.lang = 'es-ES';
-                u.rate = 1.05;
-                window.speechSynthesis.speak(u);
+                if (force && (synth.speaking || synth.pending)) {
+                    synth.cancel();
+                    setTimeout(doSpeak, 70);
+                } else {
+                    doSpeak();
+                }
             } catch (e) {}
         }
 
@@ -986,7 +1066,7 @@
             startCamera('', isCamFull);
         }
 
-        el.camBtn.addEventListener('click', () => { if (stream) stopCamera(false); else startCamera(selectedDeviceId || '', false); });
+        el.camBtn.addEventListener('click', () => { unlockAimSpeech(); if (stream) stopCamera(false); else startCamera(selectedDeviceId || '', false); });
         el.camSelect.addEventListener('change', (e) => { selectedDeviceId = e.target.value; startCamera(selectedDeviceId, isCamFull); });
         el.flipBtn.addEventListener('click', flipCamera);
         el.fullBtn.addEventListener('click', () => setCamFull(!isCamFull));

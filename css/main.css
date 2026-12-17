@@ -107,9 +107,61 @@ body.modo-inmersivo {
 }
 
 body.tm-light-mode .tm-glass {
-    background: rgba(255, 255, 255, 0.88);
-    border-color: rgba(15, 23, 42, 0.12);
+    background: rgba(255, 255, 255, 0.94);
+    border-color: rgba(15, 23, 42, 0.16);
     color: #0f172a;
+}
+
+/* Contraste garantizado en Modo Claro para textos que usan clases claras sobre tm-glass */
+body.tm-light-mode .tm-glass .text-emerald-300,
+body.tm-light-mode .tm-glass .text-emerald-400 {
+    color: #047857 !important;
+}
+body.tm-light-mode .tm-glass .text-sky-400,
+body.tm-light-mode .tm-glass .text-cyan-300 {
+    color: #0369a1 !important;
+}
+body.tm-light-mode .tm-glass .text-yellow-400,
+body.tm-light-mode .tm-glass .text-amber-300 {
+    color: #b45309 !important;
+}
+body.tm-light-mode .tm-glass .text-purple-400,
+body.tm-light-mode .tm-glass .text-purple-300 {
+    color: #6d28d9 !important;
+}
+body.tm-light-mode .tm-glass .text-slate-200,
+body.tm-light-mode .tm-glass .text-slate-300,
+body.tm-light-mode .tm-glass .text-white {
+    color: #1e293b !important;
+}
+/* Preservar texto blanco dentro de botones oscuros o tarjetas oscuras anidadas */
+body.tm-light-mode .tm-glass .tm-dark-surface,
+body.tm-light-mode .tm-glass .tm-dark-surface .text-white,
+body.tm-light-mode .tm-glass .tm-dark-surface .text-slate-200,
+body.tm-light-mode .tm-glass .tm-dark-surface .text-slate-300 {
+    color: #f8fafc !important;
+}
+body.tm-light-mode .tm-glass .tm-dark-surface .text-emerald-300 {
+    color: #6ee7b7 !important;
+}
+body.tm-light-mode .tm-glass .tm-dark-surface .text-amber-300 {
+    color: #fcd34d !important;
+}
+body.tm-light-mode .tm-glass #tm-user-badge,
+body.tm-light-mode .tm-glass select,
+body.tm-light-mode .tm-glass select.text-white,
+body.tm-light-mode .tm-glass select option,
+body.tm-light-mode .tm-glass button[class*="bg-slate-"],
+body.tm-light-mode .tm-glass button[class*="bg-emerald-"],
+body.tm-light-mode .tm-glass button[class*="bg-indigo-"],
+body.tm-light-mode .tm-glass button[class*="bg-sky-"],
+body.tm-light-mode .tm-glass button[class*="bg-purple-"],
+body.tm-light-mode .tm-glass button[class*="bg-amber-"],
+body.tm-light-mode .tm-glass button[class*="bg-red-"] {
+    color: #ffffff !important;
+}
+body.tm-light-mode .tm-glass select option {
+    background-color: #1e293b;
 }
 
 /* Tarjetas de módulos */

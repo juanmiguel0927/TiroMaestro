@@ -1,0 +1,122 @@
+/* ==========================================
+   TIRO MAESTRO - SISTEMA DE DISEÑO UNIFICADO
+   Aplicado automáticamente en los 5 módulos vía module-bridge.js
+   - Paleta consistente (Esmeralda, Dorado, Cian, Pizarra)
+   - Modo Claro / Modo Oscuro real en todos los módulos
+   - Espacios optimizados en iframe (sin cabeceras redundantes)
+   ========================================== */
+
+:root {
+    --tm-primary: #10b981;
+    --tm-primary-dark: #047857;
+    --tm-accent: #facc15;
+    --tm-info: #0284c7;
+    --tm-radius: 12px;
+    --tm-font: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+}
+
+body {
+    font-family: var(--tm-font);
+    transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Consistencia táctil en controles */
+button, select {
+    border-radius: 10px;
+}
+
+/* ==========================================
+   MODO CLARO UNIFICADO EN MÓDULOS INTERNOS
+   ========================================== */
+
+/* 1. Diamantes en Modo Claro */
+body.tm-light-mode.tm-mod-diamantes {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+}
+body.tm-light-mode.tm-mod-diamantes header h1 {
+    background: linear-gradient(90deg, #0369a1, #047857) !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+}
+body.tm-light-mode.tm-mod-diamantes header p,
+body.tm-light-mode.tm-mod-diamantes .global-options span,
+body.tm-light-mode.tm-mod-diamantes footer p {
+    color: #334155 !important;
+}
+body.tm-light-mode.tm-mod-diamantes .glass-panel,
+body.tm-light-mode.tm-mod-diamantes .tabs-container {
+    background: rgba(255, 255, 255, 0.94) !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+body.tm-light-mode.tm-mod-diamantes .tab-btn:not(.active) {
+    color: #334155 !important;
+}
+body.tm-light-mode.tm-mod-diamantes .info-panel h2,
+body.tm-light-mode.tm-mod-diamantes .info-panel p,
+body.tm-light-mode.tm-mod-diamantes .info-panel span.text-slate-300 {
+    color: #1e293b !important;
+}
+body.tm-light-mode.tm-mod-diamantes #tm-diamantes-realism .bg-slate-800\/70,
+body.tm-light-mode.tm-mod-diamantes #tm-diamantes-quick .bg-slate-800\/80 {
+    background: #e2e8f0 !important;
+}
+body.tm-light-mode.tm-mod-diamantes #tm-dr-toggle span.text-emerald-400 {
+    color: #047857 !important;
+}
+body.tm-light-mode.tm-mod-diamantes #tm-dq-toggle span.text-amber-300 {
+    color: #b45309 !important;
+}
+body.tm-light-mode.tm-mod-diamantes #tm-dr-arrow,
+body.tm-light-mode.tm-mod-diamantes #tm-dq-arrow {
+    color: #334155 !important;
+}
+
+/* 2. Herramientas (Bandas / Diamond Slicer / Bola Fantasma 3D) en Modo Oscuro */
+html.dark body.tm-mod-bandas {
+    background-color: #0f172a !important;
+    color: #e2e8f0 !important;
+}
+html.dark body.tm-mod-bandas .main-panel {
+    background: #1e293b !important;
+    color: #f1f5f9 !important;
+    border-color: #334155 !important;
+}
+html.dark body.tm-mod-bandas .control-group {
+    background: #0f172a !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+html.dark body.tm-mod-bandas .control-group label {
+    color: #cbd5e1 !important;
+}
+html.dark body.tm-mod-bandas .control-group input[type="text"],
+html.dark body.tm-mod-bandas .control-group input[type="number"],
+html.dark body.tm-mod-bandas .control-group select {
+    background: #1e293b !important;
+    color: #f8fafc !important;
+    border-color: #475569 !important;
+}
+
+/* ==========================================
+   MODO EMBEBIDO EN SHELL PRINCIPAL (ESPACIO EXTRA EN MÓVIL)
+   ========================================== */
+body.tm-embedded.tm-mod-diamantes > header {
+    margin-bottom: 0.4rem !important;
+}
+body.tm-embedded.tm-mod-diamantes > header h1 {
+    font-size: 1.45rem !important;
+    margin-bottom: 0.15rem !important;
+}
+body.tm-embedded.tm-mod-diamantes > header p {
+    display: none !important;
+}
+body.tm-embedded.tm-mod-tecnica header.sticky {
+    padding-top: 0.45rem !important;
+    padding-bottom: 0.45rem !important;
+}
+body.tm-embedded.tm-mod-examen header.sticky {
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem !important;
+}

@@ -43,7 +43,7 @@ window.TIRO_MAESTRO_MODULES = [
         id: 'bandas',
         title: 'Herramientas de Entrenamiento',
         shortTitle: 'Herramientas',
-        description: 'Generador ABPC, StrokeMaster Pro y PositionMaster imprimibles.',
+        description: 'Diamond Slicer, StrokeMaster Pro y PositionMaster imprimibles.',
         icon: '🔄',
         borderClass: 'border-yellow-500',
         path: './modules/bandas/index.html'

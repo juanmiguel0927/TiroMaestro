@@ -4,7 +4,18 @@
    ========================================== */
 
 (function () {
-    const STORAGE_KEY = 'tiroMaestro_diamantes_realism';
+    function getDiamUserSlug() {
+        try {
+            const p = JSON.parse(localStorage.getItem('tiroMaestro_profile') || 'null');
+            const name = p && p.activeUser ? String(p.activeUser).trim().toLowerCase() : '';
+            return name ? name.replace(/[^a-z0-9áéíóúñ_-]/gi, '_') : '';
+        } catch (e) { return ''; }
+    }
+    const BASE_STORAGE_KEY = 'tiroMaestro_diamantes_realism';
+    function getStorageKey() {
+        const slug = getDiamUserSlug();
+        return slug ? `${BASE_STORAGE_KEY}__${slug}` : BASE_STORAGE_KEY;
+    }
     const DEFAULTS = {
         cloth: 'standard',   // fast | standard | slow
         pocket: '4.5',       // 4.25 | 4.5 | 5.0
@@ -17,7 +28,9 @@
 
     function loadState() {
         try {
-            const raw = localStorage.getItem(STORAGE_KEY);
+            const key = getStorageKey();
+            let raw = localStorage.getItem(key);
+            if (!raw && key !== BASE_STORAGE_KEY) raw = localStorage.getItem(BASE_STORAGE_KEY);
             return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : { ...DEFAULTS };
         } catch (e) {
             return { ...DEFAULTS };
@@ -25,7 +38,7 @@
     }
 
     function saveState(st) {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (e) {}
+        try { localStorage.setItem(getStorageKey(), JSON.stringify(st)); } catch (e) {}
     }
 
     function computeCorrection(st) {
@@ -86,7 +99,7 @@
 
                     <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-700/70">
                         <div class="flex items-center justify-between mb-1.5">
-                            <span class="text-slate-400 font-bold uppercase text-[10px]">Efecto Lateral (English)</span>
+                            <span class="text-slate-400 font-bold uppercase text-[10px]">Efecto Lateral</span>
                             <span id="tm-dr-eng-label" class="text-cyan-300 font-bold">Centro (0)</span>
                         </div>
                         <div class="flex items-center gap-2 mb-2.5">
@@ -163,7 +176,7 @@
             el.offset.value = state.tableOffset;
 
             const engVal = Number(state.english);
-            el.engLabel.textContent = engVal === 0 ? 'Centro (0)' : (engVal > 0 ? `Running +${engVal}` : `Hold-up ${engVal}`);
+            el.engLabel.textContent = engVal === 0 ? 'Centro (0)' : (engVal > 0 ? `A Favor +${engVal}` : `Contrario ${engVal}`);
             el.tipDot.style.left = `${50 + engVal * 15}%`;
 
             const offVal = Number(state.tableOffset);
@@ -397,7 +410,11 @@
             quizFb: document.getElementById('tm-dq-quiz-fb')
         };
 
-        const FLASH_KEY = 'tiroMaestro_diamantes_flashcards';
+        const BASE_FLASH_KEY = 'tiroMaestro_diamantes_flashcards';
+        function getFlashKey() {
+            const slug = getDiamUserSlug();
+            return slug ? `${BASE_FLASH_KEY}__${slug}` : BASE_FLASH_KEY;
+        }
         let rushMode = false;
         let rushIndex = 0;
         let rushHits = 0;
@@ -406,7 +423,12 @@
         const RUSH_TOTAL = 10;
 
         function loadFlashBest() {
-            try { return JSON.parse(localStorage.getItem(FLASH_KEY)) || { bestScore: 0, bestAvgSec: 0, sessions: 0 }; }
+            try {
+                const k = getFlashKey();
+                let raw = localStorage.getItem(k);
+                if (!raw && k !== BASE_FLASH_KEY) raw = localStorage.getItem(BASE_FLASH_KEY);
+                return raw ? JSON.parse(raw) : { bestScore: 0, bestAvgSec: 0, sessions: 0 };
+            }
             catch (e) { return { bestScore: 0, bestAvgSec: 0, sessions: 0 }; }
         }
         function renderFlashBest() {
@@ -493,7 +515,7 @@
                     lastAvgSec: avgSec,
                     date: new Date().toLocaleDateString()
                 };
-                try { localStorage.setItem(FLASH_KEY, JSON.stringify(updated)); } catch (e) {}
+                try { localStorage.setItem(getFlashKey(), JSON.stringify(updated)); } catch (e) {}
                 renderFlashBest();
                 qEl.rushScore.textContent = `Final: ${rushHits}/${RUSH_TOTAL}`;
                 qEl.quizFb.className = 'text-xs font-black text-emerald-300';
@@ -560,6 +582,18 @@
         }
 
         renderGuide(activeTab);
+
+        // Acceso directo desde el Plan Semanal (#tm-action=flashcards)
+        function handleDiamantesAction() {
+            if ((window.location.hash || '').includes('tm-action=flashcards')) {
+                open = true;
+                renderGuide(activeTab);
+                sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                startRush();
+            }
+        }
+        handleDiamantesAction();
+        window.addEventListener('hashchange', handleDiamantesAction);
     }
 
     if (document.readyState === 'loading') {

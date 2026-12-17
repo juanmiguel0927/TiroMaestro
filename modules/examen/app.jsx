@@ -234,7 +234,7 @@
                 { id: "S10", name: "Saque", max_score: 5, total_shots: 3, scoringType: 'count', pdf_page: {Bachelors: 22, Masters: 36, Doctorate: 50} } ] },
             III: { id: "III", title: "Examen III - Tiros Avanzados", desc: "25 tiros específicos.", drills: generateExam3Drills() },
             IV: { id: "IV", title: "RDS - Sistema de Limpieza", desc: "16 Niveles.", drills: Array.from({length: 16}, (_, i) => { let page = 65; if (i >= 6 && i <= 11) page = 66; if (i >= 12) page = 67; return { id: `L${i+1}`, name: `Nivel ${i+1}`, max_score: 100, total_shots: 1, scoringType: 'count', pdf_page: page }; }) },
-            V: { id: "V", title: "PPC - Desafío de Colocación", desc: "18 Layouts (1-18).", drills: generatePPCData() },
+            V: { id: "V", title: "PPC - Desafío de Colocación", desc: "18 Posiciones (1-18).", drills: generatePPCData() },
             VI: { id: "VI", title: "Desafío de Seguridad", desc: "20 Tiros defensivos.", drills: generateExam6Drills() }
         };
 
@@ -1054,11 +1054,11 @@
             const [search, setSearch] = useState("");
             return (
                 <div className="max-w-3xl mx-auto p-4 animate-in-fade">
-                    <button onClick={goBack} className="flex items-center text-gray-500 hover:text-gray-800 dark:hover:text-white mb-6 transition-colors">
+                    <button onClick={goBack} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/95 dark:bg-slate-800 text-slate-800 dark:text-white font-bold text-sm shadow mb-6 hover:bg-white transition-colors">
                         <ChevronLeft size={20} /> Volver
                     </button>
-                    <h2 className="text-3xl font-black mb-6 text-gray-900 dark:text-white flex items-center gap-3">
-                        <BookOpen className="text-blue-600"/> Glosario
+                    <h2 className="text-3xl font-black mb-6 text-white drop-shadow-md flex items-center gap-3">
+                        <BookOpen className="text-yellow-300"/> Glosario
                     </h2>
                     <input 
                         type="text" 
@@ -1098,7 +1098,7 @@
             return (
                 <div className="max-w-6xl mx-auto p-6 pb-24">
                     <>
-                        <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-8 gap-4"><button onClick={onBack} className="p-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg text-gray-500 hover:bg-gray-50 dark:hover:bg-slate-700 shadow-sm"><ChevronLeft size={24} /></button><div><h2 className="text-3xl font-black text-gray-900 dark:text-white">{exam.title}</h2><p className="text-gray-500 dark:text-gray-400">{exam.desc}</p></div></div><div className="flex items-center gap-3"><button onClick={handleResetExam} className="flex items-center gap-2 px-4 py-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg font-bold text-sm transition border border-transparent hover:border-red-100 dark:hover:border-red-900"><RotateCcw size={16} /> Reiniciar Nivel</button>{exam.id === 'II' && <div className="flex bg-white dark:bg-slate-800 p-1.5 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm">{['Bachelors', 'Masters', 'Doctorate'].map(l => <button key={l} onClick={() => setLevel(l)} className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${level === l ? 'bg-gray-900 text-white shadow-md' : 'text-gray-500 hover:bg-gray-50 dark:hover:bg-slate-700 hover:text-gray-900 dark:hover:text-white'}`}>{l === 'Bachelors' ? 'Licenciatura' : l === 'Masters' ? 'Maestría' : 'Doctorado'}</button>)}</div>}</div>
+                        <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-6 gap-4"><button onClick={onBack} className="p-2 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg text-gray-800 dark:text-white hover:bg-gray-100 dark:hover:bg-slate-700 shadow-md"><ChevronLeft size={24} /></button><div><h2 className="text-3xl font-black text-white drop-shadow-md">{exam.title}</h2><p className="text-white/90 font-medium drop-shadow-sm">{exam.desc}</p></div></div><div className="flex flex-wrap items-center gap-3 mb-6"><button onClick={handleResetExam} className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl font-bold text-sm transition shadow-md"><RotateCcw size={16} /> Reiniciar Nivel</button>{exam.id === 'II' && <div className="flex bg-white dark:bg-slate-800 p-1.5 rounded-xl border border-gray-200 dark:border-slate-700 shadow-md">{['Bachelors', 'Masters', 'Doctorate'].map(l => <button key={l} onClick={() => setLevel(l)} className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${level === l ? 'bg-gray-900 text-white shadow-md' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700 hover:text-gray-900 dark:hover:text-white'}`}>{l === 'Bachelors' ? 'Licenciatura' : l === 'Masters' ? 'Maestría' : 'Doctorado'}</button>)}</div>}</div>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {currentDrills.map((drill) => {
                                 const data = scores[exam.id] ? (scores[exam.id][drill.id] || {score: 0, attempts: 0}) : {score: 0, attempts: 0};
@@ -1166,6 +1166,18 @@
                 localStorage.setItem('bu_dark_mode', darkMode);
             }, [darkMode]);
 
+            // Auto-ingreso con el perfil único de Tiro Maestro (sin mostrar login duplicado)
+            useEffect(() => {
+                let targetUser = '';
+                try {
+                    const unified = JSON.parse(localStorage.getItem('tiroMaestro_profile') || 'null');
+                    if (unified && unified.activeUser) targetUser = String(unified.activeUser).trim();
+                } catch (e) {}
+                if (!targetUser) targetUser = (localStorage.getItem('bu_current_user') || '').trim();
+                if (!targetUser && window.parent && window.parent !== window) targetUser = 'Invitado';
+                if (targetUser) handleLogin(targetUser);
+            }, []);
+
             const loadUserData = (u) => {
                 const savedScores = localStorage.getItem(`bu_scores_${u}`);
                 const savedNotes = localStorage.getItem(`bu_notes_${u}`);
@@ -1191,7 +1203,11 @@
                 setView('home'); 
             };
 
-            const handleLogout = () => { 
+            const handleLogout = () => {
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: 'tiro-maestro:open-entry' }, '*');
+                    return;
+                }
                 localStorage.removeItem('bu_current_user'); 
                 setUser(null); 
                 setAllScores({}); 
@@ -1244,7 +1260,7 @@
                 <div className="min-h-screen flex flex-col font-sans text-gray-900 dark:text-gray-100 transition-colors duration-300">
                     {showOnboarding && <OnboardingModal onClose={closeOnboarding} />}
                     <Header goHome={() => {setSelectedExam(null); setView('home');}} onProfileClick={() => setView('profile')} user={user} onLogout={handleLogout} resetData={resetAllData} ExtraContent={<SessionTimer />} darkMode={darkMode} toggleDarkMode={() => setDarkMode(!darkMode)} onRandomRoutine={handleRandomRoutine} />
-                    <main className="flex-grow">{view === 'home' && <div className="max-w-5xl mx-auto p-6"><div className="text-center mb-12 mt-8"><h1 className="text-5xl font-black text-gray-900 dark:text-white mb-4 tracking-tight">TIRO MAESTRO</h1><p className="text-xl text-gray-600 dark:text-gray-400 max-w-2xl mx-auto font-light">Plan de Evaluación Profesional</p></div><div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">{Object.values(examsData).map(exam => <ExamCard key={exam.id} exam={exam} onSelect={(e) => { setSelectedExam(e); setView('exam'); }} />)}</div><div className="flex justify-center gap-4 flex-wrap"><button onClick={handleRandomRoutine} className="flex md:hidden items-center gap-3 text-white font-bold transition px-8 py-4 bg-blue-600 rounded-2xl shadow-md"><Shuffle size={24}/> Rutina Aleatoria</button><button onClick={() => setView('glossary')} className="flex items-center gap-3 text-gray-600 hover:text-blue-500 dark:text-gray-300 dark:hover:text-blue-400 font-bold transition px-8 py-4 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-gray-200 dark:border-slate-700 hover:shadow-md"><BookOpen size={24} className="text-blue-500" /> Glosario</button></div></div>}{view === 'profile' && <UserProfile user={user} scores={allScores} goBack={() => setView('home')} onExport={handleExport} onImport={handleImport} history={history} onDrillSelect={handleDrillSelectFromHistory} />}{view === 'exam' && selectedExam && <ExamDetail exam={selectedExam} onBack={() => { setSelectedExam(null); setView('home'); setActiveDrillFromHistory(null); }} user={user} scores={allScores} updateScore={updateScore} resetExamScore={resetExamScore} notes={notes} saveNote={saveNote} initialActiveDrill={activeDrillFromHistory} />}{view === 'glossary' && <Glossary goBack={() => setView('home')} />}</main>
+                    <main className="flex-grow">{view === 'home' && <div className="max-w-5xl mx-auto p-6"><div className="text-center mb-12 mt-8"><h1 className="text-5xl font-black text-yellow-300 drop-shadow-[0_3px_10px_rgba(0,0,0,0.75)] mb-4 tracking-tight">TIRO MAESTRO</h1><p className="text-xl text-white/95 drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)] max-w-2xl mx-auto font-semibold">Plan de Evaluación Profesional</p></div><div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">{Object.values(examsData).map(exam => <ExamCard key={exam.id} exam={exam} onSelect={(e) => { setSelectedExam(e); setView('exam'); }} />)}</div><div className="flex justify-center gap-4 flex-wrap"><button onClick={handleRandomRoutine} className="flex md:hidden items-center gap-3 text-white font-bold transition px-8 py-4 bg-blue-600 rounded-2xl shadow-md"><Shuffle size={24}/> Rutina Aleatoria</button><button onClick={() => setView('glossary')} className="flex items-center gap-3 text-gray-800 hover:text-blue-600 dark:text-gray-200 dark:hover:text-blue-400 font-bold transition px-8 py-4 bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-gray-200 dark:border-slate-700 hover:shadow-lg"><BookOpen size={24} className="text-blue-600 dark:text-blue-400" /> Glosario</button></div></div>}{view === 'profile' && <UserProfile user={user} scores={allScores} goBack={() => setView('home')} onExport={handleExport} onImport={handleImport} history={history} onDrillSelect={handleDrillSelectFromHistory} />}{view === 'exam' && selectedExam && <ExamDetail exam={selectedExam} onBack={() => { setSelectedExam(null); setView('home'); setActiveDrillFromHistory(null); }} user={user} scores={allScores} updateScore={updateScore} resetExamScore={resetExamScore} notes={notes} saveNote={saveNote} initialActiveDrill={activeDrillFromHistory} />}{view === 'glossary' && <Glossary goBack={() => setView('home')} />}</main>
                     <footer className="bg-white dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800 p-8 text-center"><div className="max-w-2xl mx-auto"><div className="flex justify-center items-center gap-2 mb-4 text-gray-500"><GraduationCap size={24} /></div><p className="text-sm text-gray-500 mb-2 font-medium">&copy; {new Date().getFullYear()} Tiro Maestro App</p><p className="text-xs text-gray-400 leading-relaxed">Basado en el currículo del <strong className="text-gray-700 dark:text-gray-300">Dr. Dave Alciatore</strong>.<br/>Desarrollado por <strong className="text-gray-700 dark:text-gray-300">Juan Miguel Rios Redondo</strong>.</p><a href="../entrenamiento/index.html" onClick={(e) => { if (window.parent && window.parent !== window) { e.preventDefault(); window.parent.postMessage({ type: 'tiro-maestro:navigate', moduleId: 'entrenamiento' }, '*'); } }} className="inline-flex items-center gap-1 text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 font-bold mt-3 text-sm hover:underline">Tiro Maestro (Entrenamiento)</a></div></footer>
                 </div>
             );

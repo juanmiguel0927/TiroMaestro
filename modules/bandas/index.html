@@ -85,19 +85,19 @@
 
     <!-- MENÚ PRINCIPAL PARA ALTERNAR HERRAMIENTAS -->
     <div class="main-system-nav no-print">
-        <button class="active" onclick="switchMainApp(event, 'app1')">Slicers</button>
+        <button class="active" onclick="switchMainApp(event, 'app1')">Diamond Slicer</button>
         <button onclick="switchMainApp(event, 'app2')">StrokeMaster</button>
         <button onclick="switchMainApp(event, 'app3')">Position Master</button>
     </div>
 
     <!-- ========================================================
-         APLICACIÓN 1: GENERADOR ABPC (GOLD MASTER)
+         APLICACIÓN 1: DIAMOND SLICER (GOLD MASTER)
          ======================================================== -->
     <div id="app1-wrapper" class="app-container active">
         <div class="main-panel">
             <div class="header">
-                <h1>Generador De Slicers</h1>
-                <div style="font-size:12px; color:#777; margin-top:5px;">Gold Master</div>
+                <h1>Diamond Slicer</h1>
+                <div style="font-size:12px; color:#777; margin-top:5px;">Edición Pro</div>
             </div>
 
             <!-- Previsualización -->
@@ -190,7 +190,7 @@
                     <div style="margin-bottom:15px;">
                         <label>Etiqueta Central y Color</label>
                         <div style="display:flex; gap: 6px;">
-                            <input type="text" id="labelText" value="ABPC" placeholder="Nombre del Club" onkeyup="updateCalc()" style="flex: 1; margin: 0;">
+                            <input type="text" id="labelText" value="Diamond Slicer" placeholder="Nombre del Club" onkeyup="updateCalc()" style="flex: 1; margin: 0;">
                             <input type="color" id="labelColor" value="#ffffff" onchange="window.isAutoContrast=false; updateCalc()" style="width: 60px; margin: 0;" title="Color del Texto">
                         </div>
                     </div>

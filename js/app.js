@@ -132,6 +132,10 @@
         if (!Profile) return;
         const state = Profile.getState();
 
+        const userBadge = document.getElementById('tm-user-badge');
+        if (userBadge) {
+            userBadge.textContent = `👤 ${state.activeUser || 'Invitado'}`;
+        }
         if (elements.userSelect) {
             elements.userSelect.innerHTML = '';
             if (state.users.length === 0) {
@@ -159,19 +163,30 @@
         if (elements.statDiamantesSub) elements.statDiamantesSub.textContent = stats.diamantes.sub;
         if (elements.statTecnicaVal) elements.statTecnicaVal.textContent = stats.tecnica.value;
         if (elements.statTecnicaSub) elements.statTecnicaSub.textContent = stats.tecnica.sub;
-        renderWeeklyPlan(stats);
+        renderWeeklyPlan(state.activeUser, stats);
+        renderGamificationHub(state.activeUser, stats);
+    }
+
+    function readUserScoped(baseKey, userName, fallback) {
+        try {
+            const slug = Profile && Profile.userSlug ? Profile.userSlug(userName) : '';
+            let raw = slug ? localStorage.getItem(`${baseKey}__${slug}`) : null;
+            if (!raw) raw = localStorage.getItem(baseKey);
+            return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+            return fallback;
+        }
     }
 
     // --- Plan de Entrenamiento Semanal Automático (20 min/día según fallos reales) ---
-    function renderWeeklyPlan(stats) {
+    function renderWeeklyPlan(userName, stats) {
         const focusEl = document.getElementById('weekly-plan-focus');
         const gridEl = document.getElementById('weekly-plan-grid');
         if (!focusEl || !gridEl) return;
 
-        let vcData = null, aimData = null, flashData = null;
-        try { vcData = JSON.parse(localStorage.getItem('tiroMaestro_tecnica_realism') || 'null'); } catch (e) {}
-        try { aimData = JSON.parse(localStorage.getItem('tiroMaestro_tecnica_aim') || 'null'); } catch (e) {}
-        try { flashData = JSON.parse(localStorage.getItem('tiroMaestro_diamantes_flashcards') || 'null'); } catch (e) {}
+        const vcData = readUserScoped('tiroMaestro_tecnica_realism', userName, null);
+        const aimData = readUserScoped('tiroMaestro_aim_trainer', userName, null);
+        const flashData = readUserScoped('tiroMaestro_diamantes_flashcards', userName, null);
 
         const hasVC = !!(vcData && vcData.visionResult);
         const st = (aimData && aimData.straightTest) || { left: 0, center: 0, right: 0, headLifts: 0 };
@@ -197,22 +212,22 @@
 
         const days = [
             {
-                day: 'Lunes', dow: 1, mod: 'tecnica', action: 'drill',
+                day: 'Lunes', dow: 1, mod: 'tecnica', action: weakness === 'vision' ? 'vision-auto' : 'drill',
                 title: weakness === 'vision' ? 'Calibrar Centro Visión' : 'Bajada + Centro Visión',
-                desc: '10m Bajada en cámara + 10m Cadencia Quiet Eye'
+                desc: '10m Cámara Full Centro Visión + 10m Cadencia Quiet Eye'
             },
             {
                 day: 'Martes', dow: 2, mod: 'tecnica', action: 'straight-test',
-                title: 'Tiro Recto (Cámara)',
+                title: 'Tiro Recto (Full Cámara)',
                 desc: '10m Vista Frontal (Paralaje) + 10m Vista Lateral (Péndulo)'
             },
             {
-                day: 'Miércoles', dow: 3, mod: 'diamantes', action: '',
+                day: 'Miércoles', dow: 3, mod: 'diamantes', action: 'flashcards',
                 title: 'Diamantes 5–10s',
                 desc: '10m Reto 10 Flashcards + 10m Calibración Base 50 en mesa'
             },
             {
-                day: 'Jueves', dow: 4, mod: 'bandas', action: '',
+                day: 'Jueves', dow: 4, mod: 'bandas', action: 'ghost3d',
                 title: 'Bola Fantasma 3D',
                 desc: '10m Fracciones de bola + 10m Zonas de Posición'
             },
@@ -228,37 +243,272 @@
             },
             {
                 day: 'Domingo', dow: 0, mod: weakness === 'diamantes' ? 'diamantes' : 'tecnica',
-                action: weakness === 'straight' ? 'straight-test' : '',
+                action: weakness === 'diamantes' ? 'flashcards' : (weakness === 'straight' ? 'straight-test' : (weakness === 'vision' ? 'vision-auto' : 'drill')),
                 title: 'Refuerzo Punto Débil',
-                desc: '15m Práctica suave de tu prioridad + 5m revisión de progreso'
+                desc: '15m Práctica directa de tu prioridad + 5m revisión de progreso'
             }
         ];
 
         const todayDow = new Date().getDay();
+        const todayItem = days.find((d) => d.dow === todayDow) || days[0];
+        const todayEl = document.getElementById('weekly-plan-today');
+        if (todayEl && todayItem) {
+            todayEl.innerHTML = `
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 mb-0.5">
+                        <span class="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 font-black text-[10px] uppercase">🎯 HOY • ${todayItem.day}</span>
+                        <strong class="text-white text-xs sm:text-sm">${todayItem.title}</strong>
+                    </div>
+                    <p class="text-[11px] text-slate-200">${todayItem.desc}</p>
+                </div>
+                <button id="btn-start-today-plan" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shrink-0 shadow-lg transition-transform active:scale-95">▶ Empezar HOY</button>
+            `;
+            const startTodayBtn = document.getElementById('btn-start-today-plan');
+            if (startTodayBtn) {
+                startTodayBtn.addEventListener('click', () => abrirModulo(todayItem.mod, true, todayItem.action || ''));
+            }
+        }
         gridEl.innerHTML = '';
         days.forEach((d) => {
             const isToday = d.dow === todayDow;
             const card = document.createElement('div');
-            card.className = `rounded-xl p-2.5 border flex flex-col justify-between gap-1.5 ${
+            card.className = `tm-dark-surface rounded-xl p-2.5 border flex flex-col justify-between gap-1.5 ${
                 isToday
-                    ? 'bg-emerald-950/80 border-emerald-400 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
-                    : 'bg-slate-900/75 border-slate-700/80'
+                    ? 'bg-emerald-950/90 border-emerald-400 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
+                    : 'bg-slate-900/90 border-slate-700/80'
             }`;
             card.innerHTML = `
                 <div>
                     <div class="flex items-center justify-between gap-1 mb-0.5">
-                        <span class="font-black text-[11px] ${isToday ? 'text-emerald-300' : 'text-slate-300'}">${d.day}</span>
-                        ${isToday ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-black text-[9px]">HOY</span>' : '<span class="text-[9px] text-slate-400">20m</span>'}
+                        <span class="font-black text-[11px] ${isToday ? 'text-emerald-300' : 'text-slate-200'}">${d.day}</span>
+                        ${isToday ? '<span class="px-1.5 py-0.5 rounded bg-emerald-400 text-slate-950 font-black text-[9px]">HOY</span>' : '<span class="text-[9px] text-slate-300">20m</span>'}
                     </div>
                     <p class="font-bold text-white text-[11px] leading-tight">${d.title}</p>
                     <p class="text-[10px] text-slate-300 leading-snug mt-0.5">${d.desc}</p>
                 </div>
-                <button type="button" class="w-full py-1 rounded-lg bg-slate-800 hover:bg-emerald-600 text-white font-bold text-[10px] transition-colors">▶ Ir al módulo</button>
+                <button type="button" class="w-full py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] transition-colors">▶ Iniciar Ahora</button>
             `;
             card.querySelector('button').addEventListener('click', () => {
                 abrirModulo(d.mod, true, d.action || '');
             });
             gridEl.appendChild(card);
+        });
+    }
+
+    // --- Centro de Gamificación Global (Consolidado + Filtrable por Módulo) ---
+    let currentGamFilter = 'all';
+    function renderGamificationHub(userName, stats) {
+        const sumEl = document.getElementById('gam-global-summary');
+        const lvlEl = document.getElementById('gam-level-badge');
+        const xpEl = document.getElementById('gam-xp-text');
+        const barEl = document.getElementById('gam-xp-bar');
+        const modsEl = document.getElementById('gam-modules-grid');
+        const badgesEl = document.getElementById('gam-badges-grid');
+        if (!sumEl || !modsEl || !badgesEl) return;
+
+        const safeRead = (k, fb) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch (e) { return fb; } };
+
+        // 1. Diamantes (por jugador)
+        const savedShots = safeRead('billarSavedShots', []);
+        const flash = readUserScoped('tiroMaestro_diamantes_flashcards', userName, { bestScore: 0, sessions: 0, bestAvgSec: 0 });
+        const diamXp = (Array.isArray(savedShots) ? savedShots.length * 15 : 0) + (flash.sessions || 0) * 30 + (flash.bestScore || 0) * 15;
+
+        // 2. Examen Pool
+        const buScores = userName ? safeRead(`bu_scores_${userName}`, {}) : {};
+        const examTotal = buScores && typeof buScores === 'object'
+            ? Object.values(buScores).reduce((a, v) => a + ((typeof v === 'object' && v !== null) ? (Number(v.score) || 0) : (Number(v) || 0)), 0)
+            : 0;
+        const examXp = examTotal * 3;
+
+        // 3. Entrenamientos
+        const trainAll = safeRead('tiroMaestroProfiles_v1', {});
+        const trainKey = userName ? Object.keys(trainAll).find((k) => k.toLowerCase() === userName.toLowerCase()) : null;
+        const trainProg = (trainKey && trainAll[trainKey] && trainAll[trainKey].progress) || {};
+        const trainTasks = Object.entries(trainProg).filter(([k, v]) => v === true && k.startsWith('w')).length;
+        const trainXp = Number(trainProg.points) || (trainTasks * 10);
+        const trainStreak = Number(trainProg.currentStreak) || 0;
+
+        // 4. Técnica (por jugador)
+        const vcData = readUserScoped('tiroMaestro_tecnica_realism', userName, {});
+        const aimData = readUserScoped('tiroMaestro_aim_trainer', userName, {});
+        const st = aimData.straightTest || { left: 0, center: 0, right: 0, avgScore: 0, evaluatedShots: 0 };
+        const stTotal = (st.left || 0) + (st.center || 0) + (st.right || 0);
+        const tecXp = (vcData.visionResult ? 120 : 0) + (vcData.drillBestReps || 0) * 20 + (st.center || 0) * 15 + (st.evaluatedShots || 0) * 25;
+
+        // 5. Herramientas (Diamond Slicer / Bola Fantasma / Zonas)
+        const bandasVisited = Number(localStorage.getItem('tiroMaestro_bandas_xp') || 0);
+        const bandasXp = bandasVisited + (vcData.visionResult ? 40 : 0);
+
+        const totalXp = diamXp + examXp + trainXp + tecXp + bandasXp;
+        const levelNum = Math.floor(totalXp / 300) + 1;
+        const levelNames = ['Novato', 'Aprendiz', 'Aficionado', 'Jugador de Club', 'Competidor', 'Avanzado', 'Experto', 'Semiprofesional', 'Maestro'];
+        const levelTitle = levelNames[Math.min(levelNames.length - 1, levelNum - 1)];
+        const levelPct = Math.round(((totalXp % 300) / 300) * 100);
+
+        const modCards = [
+            { id: 'diamantes', icon: '💎', name: 'Diamantes', xp: diamXp, metric: `${Array.isArray(savedShots) ? savedShots.length : 0} tiros • Flash ${flash.bestScore || 0}/10`, action: 'flashcards' },
+            { id: 'examen', icon: '📝', name: 'Examen Pool', xp: examXp, metric: `${examTotal} pts • ${stats.examen.sub}`, action: '' },
+            { id: 'entrenamiento', icon: '🎱', name: 'Entrenamientos', xp: trainXp, metric: `${trainTasks} tareas • Racha ${trainStreak}🔥`, action: '' },
+            { id: 'tecnica', icon: '🎯', name: 'Técnica & Visión', xp: tecXp, metric: `${vcData.visionResult ? 'Visión ✓' : 'Sin calibrar'} • ${st.center || 0}/${stTotal} rectos`, action: 'drill' },
+            { id: 'bandas', icon: '🔄', name: 'Herramientas', xp: bandasXp, metric: 'Diamond Slicer & Bola 3D', action: 'ghost3d' }
+        ];
+
+        const achievements = [
+            { mod: 'tecnica', icon: '👁️', title: 'Ojo Calibrado', desc: 'Calibra tu Centro de Visión', ok: !!vcData.visionResult },
+            { mod: 'tecnica', icon: '🏋️', title: 'Memoria de Bajada', desc: 'Logra 5+ reps en Entrenador de Bajada', ok: (vcData.drillBestReps || 0) >= 5 },
+            { mod: 'tecnica', icon: '🎥', title: 'Tiro Recto Pro', desc: 'Acierta 5+ tiros al centro', ok: (st.center || 0) >= 5 },
+            { mod: 'diamantes', icon: '⚡', title: 'Mente 5 Segundos', desc: 'Puntaje ≥ 7/10 en Flashcards', ok: (flash.bestScore || 0) >= 7 },
+            { mod: 'diamantes', icon: '💎', title: 'Estratega', desc: 'Guarda 3+ tiros en Diamantes', ok: (Array.isArray(savedShots) ? savedShots.length : 0) >= 3 },
+            { mod: 'examen', icon: '📝', title: 'Evaluado', desc: 'Registra tu primer puntaje en Examen', ok: examTotal > 0 },
+            { mod: 'examen', icon: '🏆', title: 'Nivel Avanzado', desc: 'Supera 110 pts en Examen Pool', ok: examTotal >= 110 },
+            { mod: 'entrenamiento', icon: '🔥', title: 'Constancia', desc: 'Completa 5+ ejercicios del Plan', ok: trainTasks >= 5 },
+            { mod: 'entrenamiento', icon: '⭐', title: 'Disciplina Real', desc: 'Mantén una racha de 3+ días', ok: trainStreak >= 3 },
+            { mod: 'bandas', icon: '📐', title: 'Geometría 3D', desc: 'Practica con Diamond Slicer / Bola 3D', ok: bandasXp >= 40 }
+        ];
+
+        const unlockedCount = achievements.filter((a) => a.ok).length;
+        window.__tmLatestCardData = {
+            userName: userName || 'Invitado',
+            levelNum, levelTitle, totalXp, unlockedCount, totalBadges: achievements.length,
+            eye: vcData.dominantEye || 'auto',
+            vcClass: vcData.visionResult ? vcData.visionResult.classification : 'Sin calibrar',
+            examTotal, examLevel: stats.examen.sub,
+            straightCenter: st.center || 0, straightTotal: stTotal,
+            flashBest: flash.bestScore || 0, trainTasks, trainStreak
+        };
+        checkBackupReminder(totalXp);
+        populateCoachCompareSelectors();
+        sumEl.textContent = `Nivel ${levelNum} (${levelTitle}) • ${totalXp} XP acumulados • ${unlockedCount}/${achievements.length} logros desbloqueados`;
+        if (lvlEl) lvlEl.textContent = `Nivel ${levelNum} — ${levelTitle}`;
+        if (xpEl) xpEl.textContent = `${totalXp} XP • ${unlockedCount}/${achievements.length} Logros`;
+        if (barEl) barEl.style.width = `${levelPct}%`;
+
+        document.querySelectorAll('.tm-gam-filter').forEach((btn) => {
+            const active = btn.dataset.gamFilter === currentGamFilter;
+            btn.className = `tm-gam-filter px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors ${active ? 'bg-emerald-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-white'}`;
+        });
+
+        const visibleMods = currentGamFilter === 'all' ? modCards : modCards.filter((m) => m.id === currentGamFilter);
+        modsEl.innerHTML = '';
+        visibleMods.forEach((m) => {
+            const c = document.createElement('div');
+            c.className = 'tm-dark-surface bg-slate-900/90 rounded-xl p-2.5 border border-slate-700 flex flex-col justify-between gap-1.5';
+            c.innerHTML = `
+                <div>
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-white text-xs">${m.icon} ${m.name}</span>
+                        <span class="font-mono font-black text-[11px] text-amber-300">${m.xp} XP</span>
+                    </div>
+                    <p class="text-[10px] text-slate-300 mt-1">${m.metric}</p>
+                </div>
+                <button type="button" class="w-full py-1 rounded-lg bg-slate-800 hover:bg-emerald-600 text-white font-bold text-[10px]">▶ Practicar</button>
+            `;
+            c.querySelector('button').addEventListener('click', () => abrirModulo(m.id, true, m.action));
+            modsEl.appendChild(c);
+        });
+
+        const visibleBadges = currentGamFilter === 'all' ? achievements : achievements.filter((a) => a.mod === currentGamFilter);
+        badgesEl.innerHTML = '';
+        visibleBadges.forEach((a) => {
+            const b = document.createElement('div');
+            b.className = `tm-dark-surface rounded-xl p-2 border flex items-center gap-2 ${
+                a.ok ? 'bg-emerald-950/85 border-emerald-400/70' : 'bg-slate-900/70 border-slate-700/70 opacity-65'
+            }`;
+            b.innerHTML = `
+                <span class="text-lg shrink-0">${a.ok ? a.icon : '🔒'}</span>
+                <div class="min-w-0">
+                    <p class="font-bold text-[11px] ${a.ok ? 'text-emerald-300' : 'text-slate-300'} truncate">${a.title}</p>
+                    <p class="text-[10px] text-slate-300 leading-tight">${a.desc}</p>
+                </div>
+            `;
+            badgesEl.appendChild(b);
+        });
+    }
+
+    // --- Modo Entrenador: Comparador de 2 Jugadores ---
+    function computePlayerSnapshot(name) {
+        const safeRead = (k, fb) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch (e) { return fb; } };
+        const vc = readUserScoped('tiroMaestro_tecnica_realism', name, {});
+        const aim = readUserScoped('tiroMaestro_aim_trainer', name, {});
+        const flash = readUserScoped('tiroMaestro_diamantes_flashcards', name, { bestScore: 0, sessions: 0 });
+        const buScores = safeRead(`bu_scores_${name}`, {});
+        const examTotal = buScores && typeof buScores === 'object'
+            ? Object.values(buScores).reduce((a, v) => a + ((typeof v === 'object' && v !== null) ? (Number(v.score) || 0) : (Number(v) || 0)), 0)
+            : 0;
+        const trainAll = safeRead('tiroMaestroProfiles_v1', {});
+        const tKey = Object.keys(trainAll).find((k) => k.toLowerCase() === String(name).toLowerCase());
+        const tProg = (tKey && trainAll[tKey] && trainAll[tKey].progress) || {};
+        const trainTasks = Object.entries(tProg).filter(([k, v]) => v === true && k.startsWith('w')).length;
+        const st = aim.straightTest || { left: 0, center: 0, right: 0, evaluatedShots: 0 };
+        const stTotal = (st.left || 0) + (st.center || 0) + (st.right || 0);
+        const xp = (flash.sessions || 0) * 30 + (flash.bestScore || 0) * 15 + examTotal * 3 + (Number(tProg.points) || trainTasks * 10)
+                 + (vc.visionResult ? 120 : 0) + (vc.drillBestReps || 0) * 20 + (st.center || 0) * 15 + (st.evaluatedShots || 0) * 25;
+        const level = Math.floor(xp / 300) + 1;
+        return {
+            name, xp, level, examTotal, trainTasks,
+            eye: vc.dominantEye || 'auto',
+            vcText: vc.visionResult ? vc.visionResult.classification : 'Sin calibrar',
+            straight: `${st.center || 0}/${stTotal}`,
+            flashBest: `${flash.bestScore || 0}/10`
+        };
+    }
+
+    function populateCoachCompareSelectors() {
+        const selA = document.getElementById('gam-compare-a');
+        const selB = document.getElementById('gam-compare-b');
+        if (!selA || !selB || !Profile) return;
+        const users = Profile.getState().users || [];
+        const prevA = selA.value, prevB = selB.value;
+        selA.innerHTML = ''; selB.innerHTML = '';
+        users.forEach((u, idx) => {
+            const oA = document.createElement('option'); oA.value = u; oA.textContent = u;
+            const oB = document.createElement('option'); oB.value = u; oB.textContent = u;
+            if (prevA ? prevA === u : idx === 0) oA.selected = true;
+            if (prevB ? prevB === u : idx === Math.min(1, users.length - 1)) oB.selected = true;
+            selA.appendChild(oA); selB.appendChild(oB);
+        });
+    }
+
+    const btnGamCompare = document.getElementById('btn-gam-compare');
+    if (btnGamCompare) {
+        btnGamCompare.addEventListener('click', () => {
+            const selA = document.getElementById('gam-compare-a');
+            const selB = document.getElementById('gam-compare-b');
+            const out = document.getElementById('gam-compare-result');
+            if (!selA || !selB || !out || !selA.value || !selB.value) return;
+            const a = computePlayerSnapshot(selA.value);
+            const b = computePlayerSnapshot(selB.value);
+            const cardHtml = (p, opp) => `
+                <div class="bg-slate-950/90 rounded-xl p-2.5 border ${p.xp >= opp.xp ? 'border-emerald-400' : 'border-slate-700'} space-y-1">
+                    <div class="flex items-center justify-between">
+                        <strong class="text-white text-xs">🎱 ${p.name}</strong>
+                        <span class="font-mono font-black text-amber-300">Nv.${p.level} • ${p.xp} XP</span>
+                    </div>
+                    <p class="text-slate-300">👁️ Ojo Dom.: <strong class="text-emerald-300">${String(p.eye).toUpperCase()}</strong> (${p.vcText})</p>
+                    <p class="text-slate-300">📝 Examen: <strong>${p.examTotal} pts</strong> • 🎯 Rectos: <strong>${p.straight}</strong></p>
+                    <p class="text-slate-300">💎 Flashcards: <strong>${p.flashBest}</strong> • 🎱 Entreno: <strong>${p.trainTasks} tareas</strong></p>
+                </div>
+            `;
+            out.innerHTML = cardHtml(a, b) + cardHtml(b, a);
+            out.classList.remove('hidden');
+        });
+    }
+
+    // --- Botón Instalar App (PWA) ---
+    let deferredInstallPrompt = null;
+    const btnInstallPwa = document.getElementById('btn-install-pwa');
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (btnInstallPwa) btnInstallPwa.classList.remove('hidden');
+    });
+    if (btnInstallPwa) {
+        btnInstallPwa.addEventListener('click', async () => {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            try { await deferredInstallPrompt.userChoice; } catch (e) {}
+            deferredInstallPrompt = null;
+            btnInstallPwa.classList.add('hidden');
         });
     }
 
@@ -310,10 +560,30 @@
         elements.visorLoader.classList.toggle('hidden', !visible);
     }
 
+    let xpBeforeModule = null;
+    function playShellChime() {
+        if (Settings && Settings.get().audioMuted) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        try {
+            const ctx = new AC();
+            const now = ctx.currentTime;
+            [523.25, 659.25, 783.99].forEach((freq, i) => {
+                const o = ctx.createOscillator(), g = ctx.createGain();
+                o.type = 'sine'; o.frequency.value = freq;
+                g.gain.setValueAtTime(0.09, now + i * 0.08);
+                g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.22);
+                o.connect(g); g.connect(ctx.destination);
+                o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.24);
+            });
+        } catch (e) {}
+    }
+
     function abrirModulo(id, updateHash = true, action = '') {
         const mod = getModuleById(id);
         if (!mod) return;
 
+        xpBeforeModule = window.__tmLatestCardData ? window.__tmLatestCardData.totalXp : null;
         activeModuleId = mod.id;
         elements.tituloPlataforma.textContent = `${mod.icon} ${mod.title}`;
         document.title = `Tiro Maestro | ${mod.title}`;
@@ -340,8 +610,17 @@
         elements.menuContainer.classList.remove('hidden');
         document.title = 'Tiro Maestro';
 
-        // Actualizar estadísticas del dashboard con lo recién hecho en el módulo
+        // Actualizar estadísticas del dashboard con lo recién hecho en el módulo y mostrar Resumen Post-Sesión de XP
         refreshProfileAndDashboard();
+        if (xpBeforeModule !== null && window.__tmLatestCardData) {
+            const deltaXp = window.__tmLatestCardData.totalXp - xpBeforeModule;
+            if (deltaXp > 0) {
+                const rem = 300 - (window.__tmLatestCardData.totalXp % 300);
+                playShellChime();
+                showToast(`🏆 +${deltaXp} XP ganados • Nivel ${window.__tmLatestCardData.levelNum} (faltan ${rem} XP para subir)`);
+            }
+            xpBeforeModule = null;
+        }
 
         if (window.location.hash) {
             history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -522,6 +801,67 @@
         }
     });
 
+    // Motor de Voz Español (Mobile-safe: Android Chrome / iOS Safari / WebView)
+    let tmVoices = [];
+    let tmActiveUtt = null;
+    let tmSpeechUnlocked = false;
+    function loadTmVoices() {
+        if (typeof window.speechSynthesis === 'undefined') return;
+        try { tmVoices = window.speechSynthesis.getVoices() || []; } catch (e) {}
+    }
+    if (typeof window.speechSynthesis !== 'undefined') {
+        loadTmVoices();
+        window.speechSynthesis.onvoiceschanged = loadTmVoices;
+    }
+    function pickSpanishVoice() {
+        if (!tmVoices.length) loadTmVoices();
+        return tmVoices.find((v) => /^es-(CO|MX|US|ES|419)/i.test(v.lang))
+            || tmVoices.find((v) => /^es/i.test(v.lang))
+            || null;
+    }
+    function unlockTopSpeech() {
+        if (tmSpeechUnlocked || typeof window.speechSynthesis === 'undefined') return;
+        tmSpeechUnlocked = true;
+        try {
+            loadTmVoices();
+            const u = new SpeechSynthesisUtterance('');
+            u.volume = 0;
+            u.lang = 'es-ES';
+            window.speechSynthesis.speak(u);
+        } catch (e) {}
+    }
+    document.addEventListener('pointerdown', unlockTopSpeech, { once: true, passive: true });
+    document.addEventListener('touchstart', unlockTopSpeech, { once: true, passive: true });
+
+    function speakTopSpanish(text, force = false) {
+        if (!text || typeof window.speechSynthesis === 'undefined') return;
+        if (Settings && Settings.get().audioMuted) return;
+        const synth = window.speechSynthesis;
+        const doSpeak = () => {
+            try {
+                if (synth.paused) synth.resume();
+                const u = new SpeechSynthesisUtterance(String(text));
+                const v = pickSpanishVoice();
+                if (v) u.voice = v;
+                u.lang = v ? v.lang : 'es-ES';
+                u.rate = 1.02;
+                u.volume = 1;
+                tmActiveUtt = u;
+                u.onend = u.onerror = () => { if (tmActiveUtt === u) tmActiveUtt = null; };
+                synth.speak(u);
+            } catch (e) {}
+        };
+        try {
+            if (force && (synth.speaking || synth.pending)) {
+                synth.cancel();
+                // Pausa de 70ms para evitar el bug de Chrome Android donde cancel() mata el siguiente speak()
+                setTimeout(doSpeak, 70);
+            } else {
+                doSpeak();
+            }
+        } catch (e) {}
+    }
+
     // Puente de comunicación con los módulos internos
     window.addEventListener('message', (event) => {
         const data = event.data;
@@ -534,6 +874,13 @@
             } else {
                 salirPantallaCompleta();
             }
+        } else if (data.type === 'tiro-maestro:speak' && data.text) {
+            speakTopSpanish(data.text, !!data.force);
+        } else if (data.type === 'tiro-maestro:speak-cancel') {
+            try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+        } else if (data.type === 'tiro-maestro:open-entry') {
+            volverAlMenu();
+            openEntryGate(true);
         }
     });
 
@@ -556,18 +903,244 @@
         });
     }
 
-    // Intro obligatorio de 5 segundos (sin opción de omitir)
-    const introScreen = document.getElementById('tm-intro-screen');
-    if (introScreen) {
+    // --- Portal Único de Entrada de Usuario (Inicio) ---
+    const entryModal = document.getElementById('modal-entry-gate');
+    const entryCloseBtn = document.getElementById('btn-close-entry-gate');
+    const entryUsersSection = document.getElementById('entry-users-section');
+    const entryUsersSelect = document.getElementById('entry-users-select');
+    const entryEnterBtn = document.getElementById('btn-entry-enter');
+    const entryDeleteBtn = document.getElementById('btn-entry-delete');
+    const entryFormNew = document.getElementById('form-entry-new');
+    const entryInputNew = document.getElementById('input-entry-new');
+    const entryGuestBtn = document.getElementById('btn-entry-guest');
+    const entryRestoreBtn = document.getElementById('btn-entry-restore');
+
+    let hasEnteredSession = false;
+    function completeEntry(name, isGuest = false) {
+        if (Profile) {
+            Profile.setActiveUser(name);
+        }
+        hasEnteredSession = true;
+        if (entryModal) entryModal.classList.add('hidden');
+        refreshProfileAndDashboard();
+        showToast(isGuest ? 'Sesión iniciada como Invitado' : `Bienvenido, ${name}`);
+    }
+
+    function openEntryGate(allowClose = false) {
+        if (!entryModal || !Profile) return;
+        const st = Profile.getState();
+        const savedUsers = (st.users || []).filter((u) => u && u.toLowerCase() !== 'invitado');
+
+        if (entryCloseBtn) entryCloseBtn.classList.remove('hidden');
+
+        if (entryUsersSection && entryUsersSelect) {
+            entryUsersSection.classList.toggle('hidden', savedUsers.length === 0);
+            entryUsersSelect.innerHTML = '';
+            savedUsers.forEach((u) => {
+                const opt = document.createElement('option');
+                opt.value = u;
+                opt.textContent = u;
+                if (st.activeUser && st.activeUser.toLowerCase() === u.toLowerCase()) opt.selected = true;
+                entryUsersSelect.appendChild(opt);
+            });
+        }
+        if (entryInputNew) entryInputNew.value = '';
+        entryModal.classList.remove('hidden');
+    }
+
+    if (entryEnterBtn && entryUsersSelect) {
+        entryEnterBtn.addEventListener('click', () => {
+            const chosen = entryUsersSelect.value;
+            if (chosen) completeEntry(chosen, false);
+        });
+    }
+    if (entryDeleteBtn && entryUsersSelect) {
+        entryDeleteBtn.addEventListener('click', () => {
+            const chosen = entryUsersSelect.value;
+            if (!chosen) return;
+            if (window.confirm(`¿Eliminar el perfil "${chosen}" de toda la plataforma?`)) {
+                Profile.deleteUser(chosen);
+                refreshProfileAndDashboard();
+                openEntryGate(true);
+            }
+        });
+    }
+
+    // Reproducir Intro de 5 segundos y luego abrir el Portal Único de Entrada
+    function playIntroThenEntry() {
+        if (entryModal) entryModal.classList.add('hidden');
+        let overlay = document.getElementById('tm-intro-screen');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'tm-intro-screen';
+            overlay.className = 'tm-intro-overlay';
+            overlay.setAttribute('aria-label', 'Bienvenida Tiro Maestro');
+            overlay.innerHTML = `
+                <div class="tm-intro-content">
+                    <div class="tm-intro-logo-wrap">
+                        <img src="./assets/img/ICO.jpeg" alt="Tiro Maestro" class="tm-intro-logo">
+                    </div>
+                    <p class="tm-intro-kicker">Plataforma Integral de Billar</p>
+                    <h1 class="tm-intro-title">Tiro Maestro</h1>
+                    <div class="tm-intro-bar"><div class="tm-intro-bar-fill"></div></div>
+                    <p class="tm-intro-credits">Creado y desarrollado por <strong>Juan Miguel Rios Redondo</strong></p>
+                </div>
+            `;
+            document.body.prepend(overlay);
+        }
         setTimeout(() => {
-            introScreen.classList.add('tm-intro-hide');
+            overlay.classList.add('tm-intro-hide');
             setTimeout(() => {
-                if (introScreen.parentNode) introScreen.parentNode.removeChild(introScreen);
+                if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+                if (!hasEnteredSession) {
+                    openEntryGate(false);
+                }
             }, 700);
         }, 5000);
     }
 
-    // Toggle del Plan Semanal Automático
+    // Cerrar con X: si aún NO ha iniciado sesión con un usuario, vuelve al Intro (solo se entra con un usuario)
+    if (entryCloseBtn) {
+        entryCloseBtn.addEventListener('click', () => {
+            if (!hasEnteredSession) {
+                playIntroThenEntry();
+            } else {
+                entryModal.classList.add('hidden');
+            }
+        });
+    }
+
+    // Botón Cerrar Sesión (barra superior): cambia de usuario mediante el Portal Único
+    const btnLogoutShell = document.getElementById('btn-logout-shell');
+    if (btnLogoutShell) {
+        btnLogoutShell.addEventListener('click', () => {
+            hasEnteredSession = false;
+            if (activeModuleId) volverAlMenu();
+            openEntryGate(false);
+        });
+    }
+
+    // Botón Reiniciar Todo (reinicia todos los módulos para el jugador activo)
+    const btnResetAllModules = document.getElementById('btn-reset-all-modules');
+    if (btnResetAllModules) {
+        btnResetAllModules.addEventListener('click', () => {
+            if (!Profile) return;
+            const cur = Profile.getState().activeUser || 'Invitado';
+            if (!window.confirm(`¿Reiniciar TODO el progreso de "${cur}" en todos los módulos (Examen, Entrenamientos, Centro de Visión, Tiros Rectos y Diamantes)? Esta acción no se puede deshacer.`)) return;
+            Profile.resetUserProgress(cur);
+            refreshProfileAndDashboard();
+            showToast(`Progreso reiniciado por completo para ${cur}`);
+        });
+    }
+
+    // Exportar Tarjeta de Jugador PNG (compartible)
+    function exportPlayerCardPng() {
+        const d = window.__tmLatestCardData;
+        if (!d) return;
+        const c = document.createElement('canvas');
+        c.width = 960; c.height = 540;
+        const ctx = c.getContext('2d');
+        const bg = ctx.createLinearGradient(0, 0, 960, 540);
+        bg.addColorStop(0, '#022c22'); bg.addColorStop(0.55, '#0f172a'); bg.addColorStop(1, '#1e1b4b');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, 960, 540);
+        ctx.strokeStyle = '#34d399'; ctx.lineWidth = 6; ctx.strokeRect(14, 14, 932, 512);
+
+        ctx.fillStyle = '#34d399'; ctx.font = 'bold 18px sans-serif';
+        ctx.fillText('TIRO MAESTRO — TARJETA OFICIAL DE JUGADOR', 44, 62);
+        ctx.fillStyle = '#facc15'; ctx.font = '900 44px sans-serif';
+        ctx.fillText(d.userName.toUpperCase(), 44, 118);
+        ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 22px sans-serif';
+        ctx.fillText(`Nivel ${d.levelNum} (${d.levelTitle})  •  ${d.totalXp} XP  •  ${d.unlockedCount}/${d.totalBadges} Logros`, 44, 156);
+
+        const boxes = [
+            { t: 'OJO DOMINANTE / VISIÓN', v: `${String(d.eye).toUpperCase()}`, s: d.vcClass, col: '#34d399' },
+            { t: 'EXAMEN POOL', v: `${d.examTotal} pts`, s: d.examLevel, col: '#38bdf8' },
+            { t: 'TIROS RECTOS', v: `${d.straightCenter}/${d.straightTotal}`, s: 'Al centro en cámara', col: '#facc15' },
+            { t: 'DIAMANTES (5-10s)', v: `${d.flashBest}/10`, s: `Entreno: ${d.trainTasks} tareas • ${d.trainStreak}🔥`, col: '#c084fc' }
+        ];
+        boxes.forEach((b, i) => {
+            const col = i % 2, row = Math.floor(i / 2);
+            const x = 44 + col * 448, y = 192 + row * 128;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.fillRect(x, y, 424, 108);
+            ctx.strokeStyle = b.col; ctx.lineWidth = 2; ctx.strokeRect(x, y, 424, 108);
+            ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 13px sans-serif'; ctx.fillText(b.t, x + 18, y + 28);
+            ctx.fillStyle = b.col; ctx.font = '900 30px sans-serif'; ctx.fillText(b.v, x + 18, y + 66);
+            ctx.fillStyle = '#cbd5e1'; ctx.font = '14px sans-serif'; ctx.fillText(String(b.s).slice(0, 42), x + 18, y + 92);
+        });
+
+        ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 14px sans-serif';
+        ctx.fillText(`© ${new Date().getFullYear()} Tiro Maestro • Desarrollado por Juan Miguel Rios Redondo • ${new Date().toLocaleDateString()}`, 44, 496);
+
+        const a = document.createElement('a');
+        a.download = `tiro-maestro-tarjeta-${d.userName.toLowerCase().replace(/\s+/g, '-')}.png`;
+        a.href = c.toDataURL('image/png');
+        a.click();
+        showToast('Tarjeta PNG descargada');
+    }
+    const btnExportCard = document.getElementById('btn-export-player-card');
+    if (btnExportCard) btnExportCard.addEventListener('click', exportPlayerCardPng);
+
+    // Recordatorio de Respaldo cada 7 días
+    function checkBackupReminder(totalXp) {
+        const banner = document.getElementById('tm-backup-reminder');
+        if (!banner) return;
+        const last = Number(localStorage.getItem('tiroMaestro_last_backup') || 0);
+        const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+        const due = totalXp > 0 && (!last || (Date.now() - last) >= sevenDaysMs);
+        banner.classList.toggle('hidden', !due);
+    }
+    const btnRemBackup = document.getElementById('btn-reminder-backup');
+    const btnRemDismiss = document.getElementById('btn-reminder-dismiss');
+    if (btnRemBackup) {
+        btnRemBackup.addEventListener('click', () => {
+            if (Profile) {
+                const count = Profile.exportAllBackup();
+                showToast(`Respaldo guardado (${count} registros)`);
+                const banner = document.getElementById('tm-backup-reminder');
+                if (banner) banner.classList.add('hidden');
+            }
+        });
+    }
+    if (btnRemDismiss) {
+        btnRemDismiss.addEventListener('click', () => {
+            try { localStorage.setItem('tiroMaestro_last_backup', String(Date.now())); } catch (e) {}
+            const banner = document.getElementById('tm-backup-reminder');
+            if (banner) banner.classList.add('hidden');
+        });
+    }
+
+    if (entryFormNew) {
+        entryFormNew.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = entryInputNew ? entryInputNew.value.trim() : '';
+            if (!name) return;
+            completeEntry(name, false);
+        });
+    }
+    if (entryGuestBtn) {
+        entryGuestBtn.addEventListener('click', () => completeEntry('Invitado', true));
+    }
+    if (entryRestoreBtn && elements.inputRestore) {
+        entryRestoreBtn.addEventListener('click', () => elements.inputRestore.click());
+    }
+    if (elements.btnNewPlayer) {
+        elements.btnNewPlayer.addEventListener('click', (e) => {
+            e.stopImmediatePropagation();
+            if (elements.modalNewPlayer) elements.modalNewPlayer.classList.add('hidden');
+            openEntryGate(true);
+        }, true);
+    }
+
+    // Intro obligatorio de 5 segundos (sin opción de omitir) -> luego abre Portal Único de Entrada
+    const introScreen = document.getElementById('tm-intro-screen');
+    if (introScreen) {
+        playIntroThenEntry();
+    } else if (!hasEnteredSession) {
+        openEntryGate(false);
+    }
+
+    // Toggle del Plan Semanal Automático y Centro de Gamificación Global
     const btnTogglePlan = document.getElementById('btn-toggle-plan');
     const weeklyPlanGrid = document.getElementById('weekly-plan-grid');
     if (btnTogglePlan && weeklyPlanGrid) {
@@ -576,18 +1149,30 @@
             btnTogglePlan.textContent = hidden ? '👁️ Ver Plan (7 días)' : '▲ Ocultar Plan';
         });
     }
+    const btnToggleGam = document.getElementById('btn-toggle-gam');
+    const gamHubBody = document.getElementById('gam-hub-body');
+    if (btnToggleGam && gamHubBody) {
+        btnToggleGam.addEventListener('click', () => {
+            const hidden = gamHubBody.classList.toggle('hidden');
+            btnToggleGam.textContent = hidden ? '🏅 Ver Progreso y Logros' : '▲ Ocultar Gamificación';
+        });
+    }
+    document.querySelectorAll('.tm-gam-filter').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            currentGamFilter = btn.dataset.gamFilter || 'all';
+            refreshProfileAndDashboard();
+        });
+    });
 
-    // Inicialización
+    // Inicialización: abrir siempre en el Inicio de Tiro Maestro
+    if (window.location.hash) {
+        try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+    }
     renderClothPicker();
     refreshSettingsButtons();
     refreshProfileAndDashboard();
     renderMenuCards();
     renderQuickNav();
-
-    const initialHash = window.location.hash.replace('#', '').trim();
-    if (initialHash && getModuleById(initialHash)) {
-        abrirModulo(initialHash, false);
-    }
 
     window.TiroMaestro = {
         abrirModulo,

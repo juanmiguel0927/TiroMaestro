@@ -50,13 +50,14 @@
             <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-between sm:justify-start">
                 <div class="flex items-center gap-1.5 flex-1 sm:flex-none min-w-0">
                     <span class="text-[11px] font-bold uppercase tracking-wider opacity-75 hidden sm:inline">Jugador:</span>
-                    <select id="tm-user-select" class="flex-1 sm:flex-none min-w-[120px] max-w-[190px] bg-slate-800/90 text-white text-xs sm:text-sm font-semibold rounded-lg px-2.5 py-1.5 border border-slate-600 focus:outline-none focus:border-yellow-400">
-                        <option value="">Sin perfil</option>
-                    </select>
+                    <span id="tm-user-badge" class="inline-flex items-center gap-1.5 bg-slate-800/95 text-white text-xs sm:text-sm font-bold rounded-lg px-3 py-1.5 border border-slate-600 truncate max-w-[190px]">👤 Invitado</span>
                 </div>
-                <div class="flex items-center gap-1.5">
-                    <button id="btn-new-player" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Crear nuevo perfil de jugador">
-                        + Nuevo
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button id="btn-logout-shell" type="button" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Cerrar sesión para cambiar o crear jugador">
+                        🚪 <span class="hidden sm:inline">Cerrar Sesión</span>
+                    </button>
+                    <button id="btn-reset-all-modules" type="button" class="bg-red-700 hover:bg-red-600 text-white text-xs font-bold px-2 sm:px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Reiniciar progreso de todos los módulos del jugador actual">
+                        ↺ <span class="hidden sm:inline">Reiniciar Todo</span>
                     </button>
                     <button id="btn-export-backup" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-2 sm:px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Exportar respaldo global (.json)">
                         ⬇ <span class="hidden sm:inline">Respaldar</span>
@@ -72,6 +73,9 @@
             <div class="flex items-center justify-between md:justify-end gap-2 sm:gap-2.5 flex-wrap border-t border-white/10 pt-2 md:border-t-0 md:pt-0">
                 <div id="tm-cloth-picker" class="flex items-center gap-1.5" title="Color de paño"></div>
                 <div class="flex items-center gap-1.5">
+                    <button id="btn-install-pwa" type="button" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Instalar Tiro Maestro como aplicación en tu dispositivo">
+                        📲 Instalar App
+                    </button>
                     <button id="btn-theme-home" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Cambiar tema oscuro / claro">
                         🌙 Oscuro
                     </button>
@@ -79,6 +83,15 @@
                         🔊 Sonido
                     </button>
                 </div>
+            </div>
+        </div>
+
+        <!-- Recordatorio discreto de respaldo semanal (cada 7 días) -->
+        <div id="tm-backup-reminder" class="hidden w-full max-w-7xl mb-3 tm-glass rounded-xl px-3.5 py-2 border border-amber-500/50 flex flex-wrap items-center justify-between gap-2 text-xs shadow-md">
+            <span class="font-semibold">💾 Han pasado más de 7 días sin respaldar tu progreso. Guarda una copia JSON para no perder tus datos.</span>
+            <div class="flex items-center gap-1.5">
+                <button id="btn-reminder-backup" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">⬇ Respaldar ahora</button>
+                <button id="btn-reminder-dismiss" type="button" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-[11px]">Luego</button>
             </div>
         </div>
 
@@ -140,15 +153,69 @@
         </main>
 
         <!-- Plan de Entrenamiento Semanal Automático (20 min/día) -->
-        <section id="weekly-plan-section" class="w-full max-w-7xl mt-4 tm-glass rounded-2xl p-3 sm:p-4 text-white shadow-xl border border-emerald-500/30">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <section id="weekly-plan-section" class="w-full max-w-7xl mt-4 tm-glass rounded-2xl p-3 sm:p-4 text-white shadow-xl border border-emerald-500/30 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="text-xs sm:text-sm font-black uppercase tracking-wider text-emerald-300">📅 Plan Semanal Automático (20 min/día)</h2>
                     <p id="weekly-plan-focus" class="text-[11px] text-slate-200"></p>
                 </div>
-                <button id="btn-toggle-plan" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-cyan-300">👁️ Ver Plan (7 días)</button>
+                <button id="btn-toggle-plan" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-white">👁️ Ver Plan (7 días)</button>
             </div>
+            <!-- Tarjeta compacta destacada: Tu entrenamiento de HOY -->
+            <div id="weekly-plan-today" class="tm-dark-surface bg-emerald-950/90 border border-emerald-400/70 rounded-xl p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2 shadow-md"></div>
             <div id="weekly-plan-grid" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2 text-xs"></div>
+        </section>
+
+        <!-- Centro de Gamificación Global (Consolidado + Filtros por Módulo) -->
+        <section id="gamification-hub-section" class="w-full max-w-7xl mt-4 tm-glass rounded-2xl p-3 sm:p-4 text-white shadow-xl border border-amber-500/35">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div>
+                    <h2 class="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-300">🏆 Centro de Gamificación Global</h2>
+                    <p id="gam-global-summary" class="text-[11px] text-slate-200"></p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-export-player-card" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold" title="Descargar Tarjeta de Jugador en PNG">📸 Tarjeta PNG</button>
+                    <button id="btn-toggle-gam" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-white">🏅 Ver Progreso y Logros</button>
+                </div>
+            </div>
+            <div id="gam-hub-body" class="hidden space-y-3 text-xs">
+                <!-- Barra XP Global -->
+                <div class="tm-dark-surface bg-slate-900/90 rounded-xl p-3 border border-amber-500/40 space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span id="gam-level-badge" class="font-black text-sm text-amber-300">Nivel 1 — Novato</span>
+                        <span id="gam-xp-text" class="font-mono font-bold text-xs text-emerald-300">0 XP • 0/10 Logros</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="gam-xp-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300" style="width:0%"></div>
+                    </div>
+                </div>
+                <!-- Filtros por módulo -->
+                <div id="gam-filters" class="flex flex-wrap gap-1.5">
+                    <button type="button" data-gam-filter="all" class="tm-gam-filter px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px]">🌐 Unificado</button>
+                    <button type="button" data-gam-filter="diamantes" class="tm-gam-filter px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold text-[11px]">💎 Diamantes</button>
+                    <button type="button" data-gam-filter="examen" class="tm-gam-filter px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold text-[11px]">📝 Examen</button>
+                    <button type="button" data-gam-filter="entrenamiento" class="tm-gam-filter px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold text-[11px]">🎱 Entrenamientos</button>
+                    <button type="button" data-gam-filter="tecnica" class="tm-gam-filter px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold text-[11px]">🎯 Técnica</button>
+                    <button type="button" data-gam-filter="bandas" class="tm-gam-filter px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold text-[11px]">🔄 Herramientas</button>
+                </div>
+                <!-- Tarjetas de progreso por módulo -->
+                <div id="gam-modules-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2"></div>
+                <!-- Logros filtrados -->
+                <div id="gam-badges-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2"></div>
+                <!-- Modo Entrenador: Comparar 2 Jugadores -->
+                <div class="tm-dark-surface bg-slate-900/90 rounded-xl p-3 border border-indigo-500/40 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-bold uppercase text-[10px] text-indigo-300">⚔️ Modo Entrenador: Comparar 2 Jugadores</span>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <select id="gam-compare-a" class="bg-slate-800 text-white border border-slate-600 rounded-lg px-2 py-1 text-[11px] font-bold"></select>
+                            <span class="text-slate-400 font-bold text-[10px]">vs</span>
+                            <select id="gam-compare-b" class="bg-slate-800 text-white border border-slate-600 rounded-lg px-2 py-1 text-[11px] font-bold"></select>
+                            <button id="btn-gam-compare" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px]">📊 Comparar</button>
+                        </div>
+                    </div>
+                    <div id="gam-compare-result" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]"></div>
+                </div>
+            </div>
         </section>
 
         <footer class="mt-auto pt-6 sm:pt-10 pb-2 text-center w-full">
@@ -255,6 +322,47 @@
                     <button type="button" data-go-module="tecnica" data-go-action="straight-test" class="tm-routine-go shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold text-[11px]">Ir →</button>
                 </li>
             </ol>
+        </div>
+    </div>
+
+    <!-- Modal Único de Entrada: Seleccionar Usuario, Crear Perfil o Invitado -->
+    <div id="modal-entry-gate" class="hidden fixed inset-0 z-[90] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 text-white border border-emerald-500/50 rounded-2xl p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <img src="./assets/img/ICO.jpeg" alt="Tiro Maestro" class="w-10 h-10 rounded-xl object-cover border border-emerald-400/60">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-black text-yellow-400 leading-tight">Bienvenido a Tiro Maestro</h2>
+                        <p class="text-[11px] text-slate-300">Un solo perfil para todas las herramientas</p>
+                    </div>
+                </div>
+                <button id="btn-close-entry-gate" type="button" class="text-slate-400 hover:text-white text-lg font-bold px-2" title="Cerrar (vuelve al intro si no has iniciado sesión)">✕</button>
+            </div>
+
+            <!-- 1. Usuarios creados (lista desplegable organizada) -->
+            <div id="entry-users-section" class="space-y-2">
+                <label for="entry-users-select" class="block text-[10px] uppercase tracking-wider font-bold text-emerald-300">👥 Entrar con usuario creado</label>
+                <div class="flex items-center gap-2">
+                    <select id="entry-users-select" class="flex-1 bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs sm:text-sm text-white font-semibold focus:outline-none focus:border-emerald-400"></select>
+                    <button id="btn-entry-enter" type="button" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shrink-0">▶ Entrar</button>
+                    <button id="btn-entry-delete" type="button" class="px-2.5 py-2 rounded-lg bg-red-900/70 hover:bg-red-700 text-red-100 font-bold text-xs shrink-0" title="Eliminar jugador seleccionado">🗑️</button>
+                </div>
+            </div>
+
+            <!-- 2. Crear nuevo jugador -->
+            <form id="form-entry-new" class="bg-slate-950/80 border border-slate-700 rounded-xl p-3 space-y-2">
+                <label for="input-entry-new" class="block text-[10px] uppercase tracking-wider font-bold text-cyan-300">➕ Crear nuevo jugador</label>
+                <div class="flex gap-2">
+                    <input id="input-entry-new" type="text" maxlength="32" placeholder="Tu nombre o apodo..." class="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-400">
+                    <button type="submit" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shrink-0">Crear y Entrar</button>
+                </div>
+            </form>
+
+            <!-- 3. Invitado o Restaurar Respaldo -->
+            <div class="grid grid-cols-2 gap-2 pt-1">
+                <button id="btn-entry-guest" type="button" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-xs transition-colors">👤 Entrar como Invitado</button>
+                <button id="btn-entry-restore" type="button" class="py-2.5 px-3 rounded-xl bg-indigo-900/70 hover:bg-indigo-800 border border-indigo-500/50 text-indigo-100 font-bold text-xs transition-colors">⬆ Restaurar Respaldo</button>
+            </div>
         </div>
     </div>
 

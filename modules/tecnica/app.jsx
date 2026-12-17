@@ -431,7 +431,7 @@
                 if (m === 1) { setCue(-P_GAP, 0); const texts = ["1. VISUALIZA", "RESPIRA", "ENFOCA", "LISTO"]; const subs = ["Mente en silencio.", "Inhala profundo.", "Ojos en la bola.", "Prepárate."]; if(b <= 4) setText(texts[b-1], subs[b-1]); }
                 else if (m === 2) { setCue(-P_GAP, 0); const texts = ["PASO DERECHO", "PASO IZQUIERDO", "AGACHADO", "PUENTE"]; const subs = ["Pie en línea.", "Abre base.", "Barbilla al taco.", "Agarre suave."]; if(b <= 4) setText(texts[b-1], subs[b-1]); }
                 else if (m === 3) { const isBack = (b % 2 !== 0); if (isBack) { setText("LIMADO ATRÁS", "Suave, sin apretar."); setCue(-(P_GAP + P_FEATHER_DIST), secPerBeat, 'ease-in-out'); } else { setText("LIMADO ADELANTE", "Acércate SIN tocar."); setCue(-P_GAP, secPerBeat, 'ease-in-out'); } if (b === m3Beats) setText("LISTO PARA TIRAR", "Última pausa."); }
-                else if (m === 4) { const [dist, time] = force.split('|').map(Number); if(b===1) { setText("4. BACKSWING FINAL", "Atrás... Distancia."); setCue(-(P_GAP + dist), secPerBeat, 'ease-out'); } else if(b===2) { setText("¡¡ PAUSA !!", "Quieto."); } else if(b===3) { setText("¡¡ GOLPE !!", "Suelta el brazo."); setCue(P_THROUGH_DIST, time, 'cubic-bezier(0.22, 0.61, 0.36, 1)'); } else if(b===4) { setText("FREEZE", "Quédate abajo."); } }
+                else if (m === 4) { const [dist, time] = force.split('|').map(Number); if(b===1) { setText("4. IMPULSO FINAL", "Atrás... Distancia."); setCue(-(P_GAP + dist), secPerBeat, 'ease-out'); } else if(b===2) { setText("¡¡ PAUSA !!", "Quieto."); } else if(b===3) { setText("¡¡ GOLPE !!", "Suelta el brazo."); setCue(P_THROUGH_DIST, time, 'cubic-bezier(0.22, 0.61, 0.36, 1)'); } else if(b===4) { setText("CONGELADO", "Quédate abajo."); } }
             };
             const advanceMeasure = (currentM, currentS) => { let nextM = currentM + 1; let nextS = currentS; if (nextM > 4) { nextM = 1; nextS++; } if (nextM === 1 && !useM1) nextM = 2; if (nextM === 2 && !useM2) nextM = 3; return { nextM, nextS }; };
             const stateRef = useRef({ m: 1, b: 0, s: 1 });
@@ -487,18 +487,43 @@
         };
 
         const App = () => {
-            const [dark, setDark] = useState(true);
+            const [dark, setDark] = useState(() => localStorage.getItem('tiroMaestroTheme') === 'dark');
             const [tab, setTab] = useState('stance');
             const [currentUser, setCurrentUser] = useState(null);
             const [users, setUsers] = useState([]);
             const drillLoader = useRef(null);
             const [notif, setNotif] = useState(null);
             
-            useEffect(() => { document.documentElement.className = dark ? 'dark' : ''; const savedUsers = getFromLocal('tm_users'); if (savedUsers) setUsers(savedUsers); }, [dark]);
+            useEffect(() => {
+                document.documentElement.className = dark ? 'dark' : '';
+                let savedUsers = getFromLocal('tm_users') || [];
+                // Auto-ingreso con el jugador global único de Tiro Maestro
+                try {
+                    const unified = JSON.parse(localStorage.getItem('tiroMaestro_profile') || 'null');
+                    let globalName = unified && unified.activeUser ? String(unified.activeUser).trim() : '';
+                    if (!globalName && window.parent && window.parent !== window) globalName = 'Invitado';
+                    if (globalName) {
+                        let match = savedUsers.find(u => u && u.name && u.name.toLowerCase() === globalName.toLowerCase());
+                        if (!match) {
+                            match = { id: Date.now(), name: globalName, progress: {}, notes: {} };
+                            savedUsers = [...savedUsers, match];
+                            saveToLocal('tm_users', savedUsers);
+                        }
+                        if (!currentUser) setCurrentUser(match);
+                    }
+                } catch (e) {}
+                setUsers(savedUsers);
+            }, [dark]);
             const showNotification = (msg) => { setNotif(msg); setTimeout(() => setNotif(null), 3000); };
             const activeData = currentUser ? (getCourseData(currentUser?.progress).find(c => c.id === tab) || getCourseData(currentUser?.progress)[0]) : null;
             const loadDrill = (setup) => { if (tab !== 'physics') setTab('physics'); setTimeout(() => { if (drillLoader.current) drillLoader.current(setup); }, 100); };
-            const handleLogout = () => { setCurrentUser(null); };
+            const handleLogout = () => {
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: 'tiro-maestro:open-entry' }, '*');
+                    return;
+                }
+                setCurrentUser(null);
+            };
             const handleProgress = () => { if (currentUser && !currentUser.isGuest) { const newProgress = { ...currentUser.progress, [tab]: true }; const updatedUser = { ...currentUser, progress: newProgress }; const updatedUsers = users.map(u => u.id === updatedUser.id ? updatedUser : u); setCurrentUser(updatedUser); setUsers(updatedUsers); saveToLocal('tm_users', updatedUsers); playSound('success'); if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(100); showNotification("¡Sección Completada!"); } };
             const toggleFullscreen = () => { if (!document.fullscreenElement) { document.documentElement.requestFullscreen().catch(e => console.log(e)); } else { if (document.exitFullscreen) { document.exitFullscreen(); } } };
 
@@ -511,7 +536,7 @@
                             {notif && (<div className="fixed top-20 left-1/2 transform -translate-x-1/2 bg-emerald-600 text-white px-6 py-2 rounded-full shadow-xl z-[100] animate-pop-up font-bold text-sm flex items-center gap-2"><Icons.Check /> {notif}</div>)}
                             <header className="sticky top-0 z-40 bg-emerald-950 text-white px-4 py-3 shadow-lg flex justify-between items-center border-b border-emerald-800"><div className="flex items-center gap-3"><div className="bg-emerald-800 p-2 rounded-full text-emerald-300 shadow-inner ring-1 ring-emerald-700"><Icons.Table /></div><div><h1 className="text-lg font-bold leading-none tracking-tight">Tiro Maestro</h1><span className="text-[10px] text-emerald-400 font-medium">Por Juan Miguel Rios Redondo</span></div></div><div className="flex items-center gap-2"><div className="hidden sm:flex flex-col items-end mr-2"><span className="text-[10px] uppercase text-emerald-400 font-bold">Jugador</span><span className="text-xs font-bold">{currentUser.name}</span></div><button onClick={toggleFullscreen} className="p-2 bg-white/5 rounded-full hover:bg-white/20 text-slate-200 transition" title="Pantalla Completa"><Icons.Expand /></button><button onClick={handleLogout} className="p-2 bg-white/5 rounded-full hover:bg-red-500/20 text-slate-200 hover:text-red-300 transition" title="Cambiar Usuario"><Icons.LogOut /></button><button onClick={()=>setDark(!dark)} className="p-2 bg-white/5 rounded-full hover:bg-white/10 transition">{dark ? <Icons.Sun /> : <Icons.Moon />}</button></div></header>
                             <main className="flex-1 p-4 w-full max-w-2xl mx-auto flex flex-col gap-4">
-                                <div className="flex w-full gap-1 px-1 justify-between bg-slate-900/50 p-1 rounded-xl">{getCourseData(currentUser.progress).map(c => (<button key={c.id} onClick={()=>setTab(c.id)} className={`flex-1 flex flex-col items-center justify-center py-2 rounded-lg transition text-center ${tab===c.id ? 'bg-emerald-600 text-white shadow-lg' : 'hover:bg-white/10 text-slate-400'}`}><span className="mb-1">{c.icon}</span><span className="text-[9px] font-bold uppercase leading-none">{c.title.split('. ')[1] || c.title}</span>{c.isComplete && <div className="mt-1 w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_5px_#34d399]"></div>}</button>))}</div>
+                                <div className="flex w-full gap-1 px-1 justify-between bg-slate-200 dark:bg-slate-900/70 border border-slate-300 dark:border-slate-700 p-1 rounded-xl">{getCourseData(currentUser.progress).map(c => (<button key={c.id} onClick={()=>setTab(c.id)} className={`flex-1 flex flex-col items-center justify-center py-2 rounded-lg transition text-center ${tab===c.id ? 'bg-emerald-600 text-white shadow-lg' : 'hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-300'}`}><span className="mb-1">{c.icon}</span><span className="text-[9px] font-bold uppercase leading-none">{c.title.split('. ')[1] || c.title}</span>{c.isComplete && <div className="mt-1 w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_5px_#34d399]"></div>}</button>))}</div>
                                 <div className="animate-fade-in flex flex-col gap-4">
                                     {activeData?.isQuiz ? (<QuizMode data={activeData.content} onComplete={handleProgress} />) : activeData?.isTrainer ? (<TrainerV7 />) : activeData ? (
                                         <>

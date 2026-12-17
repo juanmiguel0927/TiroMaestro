@@ -2707,4 +2707,35 @@ weekContent += `</div>`;
             [overlay, document.getElementById('tutorial-end')].forEach(el => el.addEventListener('click', endTutorial));
         }
 
+        // Auto-ingreso con el jugador global único de Tiro Maestro (sin pedir crear usuario duplicado)
+        try {
+            const unified = JSON.parse(localStorage.getItem('tiroMaestro_profile') || 'null');
+            let globalUser = unified && unified.activeUser ? String(unified.activeUser).trim() : '';
+            if (!globalUser && window.parent && window.parent !== window) globalUser = 'Invitado';
+            if (globalUser) {
+                const profiles = getProfiles();
+                let matchKey = Object.keys(profiles).find(k => k.toLowerCase() === globalUser.toLowerCase());
+                if (!matchKey) {
+                    matchKey = globalUser;
+                    profiles[matchKey] = {
+                        config: { selectedDays: ['Lunes', 'Miércoles', 'Viernes'] },
+                        progress: { points: 0, level: 1 }
+                    };
+                    saveProfiles(profiles);
+                } else if (!profiles[matchKey].config || !profiles[matchKey].config.selectedDays || profiles[matchKey].config.selectedDays.length === 0) {
+                    profiles[matchKey].config = { selectedDays: ['Lunes', 'Miércoles', 'Viernes'] };
+                    saveProfiles(profiles);
+                }
+                startSession(matchKey);
+            }
+            // Si el usuario pulsa Cambiar Perfil dentro del iframe, abrir el portal único de Tiro Maestro
+            const changeProfileBtn = document.getElementById('btn-change-profile');
+            if (changeProfileBtn && window.parent && window.parent !== window) {
+                changeProfileBtn.addEventListener('click', (e) => {
+                    e.stopImmediatePropagation();
+                    window.parent.postMessage({ type: 'tiro-maestro:open-entry' }, '*');
+                }, true);
+            }
+        } catch (e) {}
+
     });
