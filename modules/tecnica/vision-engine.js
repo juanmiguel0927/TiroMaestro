@@ -126,6 +126,19 @@
                     const eyeL = p1.x <= p2.x ? { x: p1.x, y: p1.y } : { x: p2.x, y: p2.y };
                     const eyeR = p1.x <= p2.x ? { x: p2.x, y: p2.y } : { x: p1.x, y: p1.y };
 
+                    // Cálculo EAR (Eye Aspect Ratio) para detectar automáticamente si cada ojo está abierto o cerrado
+                    function calcEar(topIdx, botIdx, outIdx, inIdx) {
+                        const t = lm[topIdx], b = lm[botIdx], o = lm[outIdx], n = lm[inIdx];
+                        if (!t || !b || !o || !n) return 0.3;
+                        const v = Math.hypot(t.x - b.x, t.y - b.y);
+                        const h = Math.max(0.001, Math.hypot(o.x - n.x, o.y - n.y));
+                        return v / h;
+                    }
+                    const earA = calcEar(159, 145, 33, 133);
+                    const earB = calcEar(386, 374, 263, 362);
+                    const leftEyeEar = p1.x <= p2.x ? earA : earB;
+                    const rightEyeEar = p1.x <= p2.x ? earB : earA;
+
                     let minX = 1, maxX = 0, minY = 1, maxY = 0;
                     for (let i = 0; i < lm.length; i += 8) {
                         if (lm[i].x < minX) minX = lm[i].x;
@@ -138,6 +151,10 @@
                         face: { x: minX, y: minY, w: maxX - minX, h: maxY - minY },
                         eyeL,
                         eyeR,
+                        leftClosed: leftEyeEar < 0.165,
+                        rightClosed: rightEyeEar < 0.165,
+                        leftEar: Number(leftEyeEar.toFixed(3)),
+                        rightEar: Number(rightEyeEar.toFixed(3)),
                         chin: { x: chin.x, y: chin.y }
                     };
                 }

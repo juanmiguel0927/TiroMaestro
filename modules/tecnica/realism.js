@@ -16,7 +16,7 @@
         pauseCueMs: 350,
         setPauseMs: 550,
         followMs: 300,
-        dominantEye: 'center', // left | center | right
+        dominantEye: 'auto', // auto | left | center | right
         visionResult: null,
         visionSamples: [],
         visionHistory: [],     // Hasta 8 evaluaciones con miniatura para Antes vs. Después
@@ -25,6 +25,7 @@
     };
 
     const EYE_GUIDES = {
+        auto: '🤖 Modo Automático: no necesitas saber tu ojo dominante; al tomar 3 capturas automáticas la app identificará tu ojo dominante y Centro de Visión real.',
         right: 'Ojo Dominante Derecho: tu centro de visión suele ubicarse entre el centro de la nariz y tu pupila derecha.',
         left: 'Ojo Dominante Izquierdo: tu centro de visión suele desplazarse hacia tu pupila izquierda.',
         center: 'Visión Central: ambos ojos equilibran la línea; tu centro de visión suele caer cerca del punto medio interpupilar (0%).'
@@ -103,16 +104,28 @@
             advice = 'Tu eje visual pasa bajo tu pupila izquierda. Alinea tu ojo izquierdo directamente sobre la línea de tiro.';
         }
 
-        let dominanceMatch = '';
-        if (dominantEye === eyeKey) {
-            dominanceMatch = '✓ Coincide con tu ojo dominante declarado.';
-        } else if (dominantEye === 'center') {
-            dominanceMatch = `Declaraste visión central, pero tu alineación natural tiende hacia el lado ${eyeKey === 'right' ? 'derecho' : 'izquierdo'}.`;
+        let justification = '';
+        if (eyeKey === 'center') {
+            justification = `¿Por qué Central? Tu eje visual pasa a solo ${Math.abs(offsetMm)} mm (${offsetPct}%) del punto medio entre ambas pupilas, indicando que ambos ojos equilibran la puntería sin predominancia lateral.`;
+        } else if (eyeKey === 'right') {
+            justification = `¿Por qué Ojo Derecho? Al alinear de forma natural, tu eje visual se desplaza +${offsetPct}% (+${Math.abs(offsetMm)} mm) hacia tu pupila derecha; tu cerebro prioriza la imagen del ojo derecho sobre el taco.`;
         } else {
-            dominanceMatch = `Nota: declaraste ojo dominante ${dominantEye === 'right' ? 'derecho' : 'izquierdo'}, pero tu eje se alinea ${eyeKey === 'center' ? 'al centro' : 'hacia el lado opuesto'} (posible dominancia cruzada).`;
+            justification = `¿Por qué Ojo Izquierdo? Al alinear de forma natural, tu eje visual se desplaza ${offsetPct}% (-${Math.abs(offsetMm)} mm) hacia tu pupila izquierda; tu cerebro prioriza la imagen del ojo izquierdo sobre el taco.`;
         }
 
-        return { classification, eyeKey, advice, dominanceMatch };
+        let dominanceMatch = '';
+        if (dominantEye === 'auto') {
+            const detName = eyeKey === 'right' ? 'Derecho' : (eyeKey === 'left' ? 'Izquierdo' : 'Central');
+            dominanceMatch = `🤖 Ojo dominante detectado automáticamente: ${detName}. ${justification}`;
+        } else if (dominantEye === eyeKey) {
+            dominanceMatch = `✓ Coincide con tu ojo dominante declarado. ${justification}`;
+        } else if (dominantEye === 'center') {
+            dominanceMatch = `Declaraste visión central, pero tu alineación natural tiende hacia el lado ${eyeKey === 'right' ? 'derecho' : 'izquierdo'}. ${justification}`;
+        } else {
+            dominanceMatch = `Nota: declaraste ojo dominante ${dominantEye === 'right' ? 'derecho' : 'izquierdo'}, pero tu eje se alinea ${eyeKey === 'center' ? 'al centro' : 'hacia el lado opuesto'} (posible dominancia cruzada). ${justification}`;
+        }
+
+        return { classification, eyeKey, advice, dominanceMatch, justification };
     }
 
     function createThumbnail(sourceCanvas) {
@@ -158,6 +171,10 @@
         const STABLE_TARGET = 22; // ~2.2s continuos al 100% sin fallar ningún criterio
         let recentOffsets = [];
         let autoCaptureEnabled = true;
+        // Serie de 3 tomas automáticas SIN cerrar Pantalla Full
+        const AUTO_SERIES_TARGET = 3;
+        let autoSeries = [];
+        let autoCooldownUntil = 0;
 
         // Estado del Entrenador de Bajada (Memoria Muscular + Detector Head Lift)
         let drillReps = 0;
@@ -167,9 +184,15 @@
         let headLiftCount = 0;
         let headLiftAlertFrames = 0;
 
-        // Estado del Test de Parpadeo Alterno
+        // Estado del Test de Parpadeo Alterno (Automático con Cámara + Manual)
         let blinkStep = 0;
         let blinkLeftJump = null;
+        let blinkAutoActive = false;
+        let blinkHold = 0;
+        let blinkBaseOffset = 0;
+        let blinkShiftLeftClosed = null;
+        let blinkShiftRightClosed = null;
+        let blinkResultMsg = '';
 
         // Estado de captura + Lupa 3x + arrastre de puntos
         let capturedBitmap = null;
@@ -205,6 +228,7 @@
                                 <p id="tm-vc-saved-badge" class="text-[10px] text-slate-300"></p>
                             </div>
                             <div class="flex items-center gap-1.5">
+                                <button id="tm-vc-reset-all" type="button" class="px-2 py-1 rounded-lg bg-red-900/70 hover:bg-red-700 border border-red-500/40 font-bold text-[11px]" title="Reiniciar calibración, ojo dominante y tomas">↺ Reiniciar</button>
                                 <button id="tm-vc-help-btn" type="button" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold text-[11px]" title="Qué significa Nivel, Dist, Altura, Cabeza y Eje">❓ Guía</button>
                                 <button id="tm-vc-compare-btn" type="button" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold text-[11px]" title="Comparar Antes vs. Después">📊 Antes/Después</button>
                                 <button id="tm-vc-full-btn" type="button" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-bold text-[11px]" title="Ampliar a pantalla completa">⛶ Full</button>
@@ -219,11 +243,16 @@
                             </div>
                             <ul class="space-y-1 pl-1">
                                 <li><strong class="text-emerald-300">Nivel:</strong> El celular debe estar horizontal (sin inclinación lateral <code>≤ ±3°</code>) para que la medición de tu cabeza sea real.</li>
-                                <li><strong class="text-sky-300">Dist (Distancia):</strong> Qué tan cerca o lejos está tu rostro de la cámara; ni muy lejos ni pegado para que detecte bien tus pupilas.</li>
+                                <li><strong class="text-sky-300">Dist (Distancia Larga — 1.2 a 2.0 m):</strong> Ubícate a <strong>distancia larga (1.2 a 2.0 m)</strong> de la cámara (puedes usar el deslizador <em>Zoom</em> si estás lejos). <strong>No lo hagas de cerca</strong> porque al enfocar de cerca los ojos convergen y el resultado siempre da Central.</li>
                                 <li><strong class="text-amber-300">Altura:</strong> Tus ojos deben quedar a la misma altura vertical que el <strong>punto rojo</strong> en pantalla.</li>
                                 <li><strong class="text-purple-300">Cabeza:</strong> Ambos ojos deben estar horizontales (sin ladear la cabeza hacia un hombro, <code>≤ ±2.5°</code>).</li>
                                 <li><strong class="text-pink-300">Eje:</strong> La línea verde central debe pasar por el rango de tus ojos / ojo dominante; ahí es donde se identifica tu <strong>Centro de Visión</strong>.</li>
                             </ul>
+                            <div class="bg-red-950/50 border border-red-500/45 rounded-lg p-2 space-y-1">
+                                <p class="font-bold text-red-300">🔴 ¿Qué es y dónde poner el Punto Rojo?</p>
+                                <p class="text-slate-200">El <strong>punto rojo</strong> representa tu objetivo (la bola objetivo o la tronera) sobre la línea verde central de la cámara.</p>
+                                <p class="text-slate-200"><strong>Dónde ponerlo:</strong> ubica el celular frente a ti de modo que tus <strong>ojos queden a la altura del punto rojo</strong> (usa el deslizador <em>Guía eje</em> si necesitas moverlo). Sostén un lápiz/dedo o el taco apuntando hacia él y <strong>mira fijamente el punto rojo</strong> con ambos ojos abiertos hasta llegar al 100%.</p>
+                            </div>
                         </div>
 
                         <!-- 3 Modos: Automático | Entrenar Bajada | Manual 5 Puntos -->
@@ -239,10 +268,11 @@
                                 <span class="font-bold uppercase text-[10px] text-purple-300">Ojo Dominante de Referencia</span>
                                 <button id="tm-vc-blink-btn" type="button" class="px-2 py-0.5 rounded-lg bg-purple-700 hover:bg-purple-600 text-[10px] font-bold">👁️ Test Parpadeo (10s)</button>
                             </div>
-                            <div class="grid grid-cols-3 gap-1.5">
-                                <button type="button" data-eye="left" class="tm-tr-eye py-1 rounded-lg bg-slate-800 border border-slate-600 font-bold text-[11px]">Izquierdo</button>
-                                <button type="button" data-eye="center" class="tm-tr-eye py-1 rounded-lg bg-slate-800 border border-slate-600 font-bold text-[11px]">Central</button>
-                                <button type="button" data-eye="right" class="tm-tr-eye py-1 rounded-lg bg-slate-800 border border-slate-600 font-bold text-[11px]">Derecho</button>
+                            <div class="grid grid-cols-4 gap-1.5">
+                                <button type="button" data-eye="auto" class="tm-tr-eye py-1.5 rounded-lg bg-slate-800 border border-slate-600 font-bold text-[10px] sm:text-[11px] transition-all">🤖 Auto</button>
+                                <button type="button" data-eye="left" class="tm-tr-eye py-1.5 rounded-lg bg-slate-800 border border-slate-600 font-bold text-[10px] sm:text-[11px] transition-all">Izquierdo</button>
+                                <button type="button" data-eye="center" class="tm-tr-eye py-1.5 rounded-lg bg-slate-800 border border-slate-600 font-bold text-[10px] sm:text-[11px] transition-all">Central</button>
+                                <button type="button" data-eye="right" class="tm-tr-eye py-1.5 rounded-lg bg-slate-800 border border-slate-600 font-bold text-[10px] sm:text-[11px] transition-all">Derecho</button>
                             </div>
                             <!-- Asistente de Parpadeo Alterno -->
                             <div id="tm-vc-blink-wizard" class="hidden bg-slate-950 border border-purple-500/50 rounded-lg p-2 space-y-2 text-[11px]">
@@ -256,7 +286,10 @@
                         <div id="tm-vc-compare-box" class="hidden bg-slate-950/95 border border-amber-500/45 rounded-xl p-2.5 space-y-2">
                             <div class="flex items-center justify-between">
                                 <span class="font-bold uppercase text-[10px] text-amber-300">📊 Comparativa Antes vs. Después</span>
-                                <button id="tm-vc-compare-close" type="button" class="text-slate-400 hover:text-white font-bold text-xs">✕</button>
+                                <div class="flex items-center gap-2">
+                                    <button id="tm-vc-clear-hist" type="button" class="text-[10px] text-red-400 hover:underline font-bold">↺ Limpiar</button>
+                                    <button id="tm-vc-compare-close" type="button" class="text-slate-400 hover:text-white font-bold text-xs">✕</button>
+                                </div>
                             </div>
                             <div id="tm-vc-compare-content" class="text-[11px] text-slate-300"></div>
                         </div>
@@ -280,6 +313,7 @@
                             <div class="text-right shrink-0">
                                 <p id="tm-vc-drill-reps" class="text-xl font-black text-yellow-400 leading-none">0 reps</p>
                                 <p id="tm-vc-drill-best" class="text-[10px] text-emerald-300">Récord: 0</p>
+                                <button id="tm-vc-drill-reset" type="button" class="mt-1 px-2 py-0.5 rounded bg-red-900/70 hover:bg-red-700 text-[10px] font-bold text-red-100">↺ Reiniciar</button>
                             </div>
                         </div>
 
@@ -315,6 +349,21 @@
                             <canvas id="tm-vc-overlay" class="pointer-events-none absolute inset-0 w-full h-full"></canvas>
                             <div id="tm-vc-target-dot" class="pointer-events-none absolute top-[38%] -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-white bg-red-600/90 shadow-[0_0_14px_#ef4444]" style="left:50%;"></div>
                             <span id="tm-vc-countdown" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center text-6xl font-black text-yellow-400 bg-black/35">5</span>
+                            <!-- Flash visual de obturador -->
+                            <div id="tm-vc-flash" class="pointer-events-none opacity-0 absolute inset-0 bg-white transition-opacity duration-200 z-40"></div>
+                            <!-- Resumen flotante de las 3 tomas automáticas (dentro de Full Cámara) -->
+                            <div id="tm-vc-series-overlay" class="hidden absolute inset-x-3 bottom-16 z-30 bg-slate-950/92 border border-emerald-400/70 rounded-2xl p-3 shadow-2xl backdrop-blur-md space-y-2 max-w-lg mx-auto">
+                                <div class="flex items-center justify-between">
+                                    <span id="tm-vc-series-title" class="text-xs font-black text-emerald-400">📸 Serie de Tomas (0/3)</span>
+                                    <button id="tm-vc-series-reset" type="button" class="text-[10px] text-amber-300 hover:underline font-bold">↺ Reiniciar Serie</button>
+                                </div>
+                                <div id="tm-vc-series-thumbs" class="grid grid-cols-3 gap-1.5"></div>
+                                <p id="tm-vc-series-final" class="hidden text-[11px] text-white font-semibold bg-emerald-950/80 border border-emerald-500/40 rounded-lg p-2"></p>
+                                <div id="tm-vc-series-actions" class="hidden flex gap-2">
+                                    <button id="tm-vc-series-new" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold">🔄 Nueva Serie</button>
+                                    <button id="tm-vc-series-open" type="button" class="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold">👁️ Ver Análisis</button>
+                                </div>
+                            </div>
                             <!-- Controles flotantes exclusivos en Pantalla Full de Cámara -->
                             <div id="tm-vc-camfull-hud" class="hidden absolute top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex items-center gap-1.5">
@@ -422,6 +471,9 @@
             eyeBtns: panel.querySelectorAll('.tm-tr-eye'),
             engineBadge: document.getElementById('tm-vc-engine-badge'),
             savedBadge: document.getElementById('tm-vc-saved-badge'),
+            resetAllBtn: document.getElementById('tm-vc-reset-all'),
+            clearHistBtn: document.getElementById('tm-vc-clear-hist'),
+            drillResetBtn: document.getElementById('tm-vc-drill-reset'),
             helpBtn: document.getElementById('tm-vc-help-btn'),
             helpBox: document.getElementById('tm-vc-help-box'),
             helpClose: document.getElementById('tm-vc-help-close'),
@@ -431,6 +483,15 @@
             cfMirror: document.getElementById('tm-vc-cf-mirror'),
             cfSnap: document.getElementById('tm-vc-cf-snap'),
             cfExit: document.getElementById('tm-vc-cf-exit'),
+            flash: document.getElementById('tm-vc-flash'),
+            seriesOverlay: document.getElementById('tm-vc-series-overlay'),
+            seriesTitle: document.getElementById('tm-vc-series-title'),
+            seriesReset: document.getElementById('tm-vc-series-reset'),
+            seriesThumbs: document.getElementById('tm-vc-series-thumbs'),
+            seriesFinal: document.getElementById('tm-vc-series-final'),
+            seriesActions: document.getElementById('tm-vc-series-actions'),
+            seriesNew: document.getElementById('tm-vc-series-new'),
+            seriesOpen: document.getElementById('tm-vc-series-open'),
             compareBtn: document.getElementById('tm-vc-compare-btn'),
             compareBox: document.getElementById('tm-vc-compare-box'),
             compareClose: document.getElementById('tm-vc-compare-close'),
@@ -495,58 +556,141 @@
             camMsg: document.getElementById('tm-tr-cam-msg')
         };
 
-        // --- Test Guiado de Parpadeo Alterno ---
+        // --- Test Guiado de Parpadeo Alterno (Paso a Paso Explícito + Distancia Larga + Automático con Cámara) ---
+        function finishBlinkDiagnosis(eyeKey, reason) {
+            state.dominantEye = eyeKey;
+            if (state.visionResult) {
+                state.visionResult.dominantEye = eyeKey;
+            }
+            const eyeName = eyeKey === 'right' ? 'OJO DERECHO' : (eyeKey === 'left' ? 'OJO IZQUIERDO' : 'VISIÓN CENTRAL');
+            blinkResultMsg = `✅ Resultado: ${eyeName} DOMINANTE. ${reason}`;
+            blinkStep = 4;
+            blinkAutoActive = false;
+            blinkHold = 0;
+            tone(1046, 0.14);
+            renderBlinkWizard();
+            render();
+            if (measurePoints.length === 5) redrawMeasurement();
+        }
+
         function renderBlinkWizard() {
             if (blinkStep === 0) {
                 el.blinkWizard.classList.add('hidden');
+                blinkAutoActive = false;
+                blinkHold = 0;
                 return;
             }
             el.blinkWizard.classList.remove('hidden');
             el.blinkActions.innerHTML = '';
 
-            if (blinkStep === 1) {
-                el.blinkText.textContent = 'Paso 1/3: Sostén tu pulgar o un lápiz a brazo extendido tapando el punto rojo con AMBOS ojos abiertos.';
+            const addBtn = (text, cls, fn) => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'flex-1 py-1.5 rounded bg-purple-600 hover:bg-purple-500 font-bold';
-                b.textContent = 'Listo, siguiente →';
-                b.onclick = () => { blinkStep = 2; renderBlinkWizard(); };
+                b.className = cls;
+                b.textContent = text;
+                b.onclick = fn;
                 el.blinkActions.appendChild(b);
+            };
+
+            if (blinkStep === 4) {
+                el.blinkText.innerHTML = `<span class="text-emerald-300">${blinkResultMsg}</span>`;
+                addBtn('↺ Repetir Test', 'flex-1 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold', () => {
+                    blinkStep = -1; blinkHold = 0; blinkAutoActive = false; renderBlinkWizard();
+                });
+                addBtn('✓ Cerrar', 'flex-1 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 font-bold', () => {
+                    blinkStep = 0; renderBlinkWizard();
+                });
+                return;
+            }
+
+            // Paso 0 (Preparación explícita sin dar nada por hecho)
+            if (blinkStep === -1) {
+                el.blinkText.innerHTML = `
+                    <div class="space-y-1.5 text-[11px] leading-snug">
+                        <p class="font-black text-amber-300 uppercase">📋 Preparación Obligatoria (Paso a Paso)</p>
+                        <ol class="list-decimal pl-4 space-y-1 text-slate-200">
+                            <li><strong>Ubícate a DISTANCIA LARGA (1.5 a 2.0 metros):</strong> apoya el celular frente a ti y aléjate al menos 1.5 m. <span class="text-amber-300 font-semibold">⚠️ No lo hagas de cerca porque al enfocar de cerca siempre da Central.</span></li>
+                            <li><strong>Prepara tus manos:</strong> extiende tus brazos completamente hacia adelante y forma un <strong>triángulo pequeño</strong> uniendo tus pulgares e índices (o sostén un lápiz/pulgar vertical).</li>
+                            <li><strong>Dónde mirar:</strong> mira a través del triángulo (o detrás del lápiz) enfocando fijamente el <strong>punto rojo lejano</strong> (NO mires tu mano).</li>
+                            <li><strong>Cabeza quieta:</strong> no ladees ni muevas la cabeza ni las manos durante los 3 pasos.</li>
+                        </ol>
+                    </div>
+                `;
+                addBtn('📷 Iniciar Automático (Cámara)', 'flex-1 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 font-bold', () => {
+                    blinkAutoActive = true;
+                    blinkStep = 1;
+                    blinkHold = 0;
+                    if (!cameraStream) startCamera(selectedDeviceId || '', false);
+                    renderBlinkWizard();
+                });
+                addBtn('✋ Paso a Paso Manual', 'flex-1 py-1.5 rounded bg-purple-600 hover:bg-purple-500 font-bold', () => {
+                    blinkAutoActive = false;
+                    blinkStep = 1;
+                    renderBlinkWizard();
+                });
+                return;
+            }
+
+            if (blinkAutoActive && cameraStream) {
+                if (blinkStep === 1) {
+                    el.blinkText.innerHTML = '🤖 <strong>Paso 1/3 (Ambos Ojos Abiertos):</strong> A <strong>1.5–2.0 m</strong> de distancia, extiende tus brazos, encuadra el <strong>punto rojo</strong> dentro del triángulo de tus manos (o tápalo con tu pulgar) y míralo con <strong>AMBOS ojos abiertos</strong> sin moverte.';
+                } else if (blinkStep === 2) {
+                    el.blinkText.innerHTML = '🤖 <strong>Paso 2/3 (Cierra Ojo Izquierdo):</strong> SIN mover las manos ni la cabeza, <strong>CIERRA COMPLETAMENTE SOLO TU OJO IZQUIERDO</strong> durante 1 segundo mientras sigues mirando el punto rojo con el ojo derecho.';
+                } else if (blinkStep === 3) {
+                    el.blinkText.innerHTML = '🤖 <strong>Paso 3/3 (Cierra Ojo Derecho):</strong> Abre ambos ojos, confirma que el punto rojo sigue encuadrado y ahora <strong>CIERRA COMPLETAMENTE SOLO TU OJO DERECHO</strong> durante 1 segundo.';
+                }
+                addBtn('↺ Reiniciar', 'py-1.5 px-2.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold', () => {
+                    blinkStep = 1; blinkHold = 0; blinkShiftLeftClosed = null; blinkShiftRightClosed = null; renderBlinkWizard();
+                });
+                addBtn('✋ Cambiar a Manual', 'flex-1 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold', () => {
+                    blinkAutoActive = false; blinkHold = 0; renderBlinkWizard();
+                });
+                addBtn('✕', 'py-1.5 px-2.5 rounded bg-red-900/70 hover:bg-red-800 border border-red-500/40 font-bold', () => {
+                    blinkStep = 0; renderBlinkWizard();
+                });
+                return;
+            }
+
+            if (blinkStep === 1) {
+                el.blinkText.innerHTML = '<strong>Paso 1/3 (Ambos ojos abiertos):</strong> A <strong>1.5–2.0 m</strong> de distancia, extiende ambos brazos al frente formando un triángulo pequeño con tus manos (o usa tu pulgar/lápiz) y <strong>encuadra el punto rojo</strong> mirando con <strong>AMBOS ojos abiertos</strong>.';
+                addBtn('Listo, lo tengo encuadrado →', 'flex-1 py-1.5 rounded bg-purple-600 hover:bg-purple-500 font-bold', () => {
+                    blinkStep = 2; renderBlinkWizard();
+                });
+                addBtn('← Preparación', 'py-1.5 px-2.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold', () => {
+                    blinkStep = -1; renderBlinkWizard();
+                });
             } else if (blinkStep === 2) {
-                el.blinkText.textContent = 'Paso 2/3: Sin mover la mano, CIERRA SOLO TU OJO IZQUIERDO. ¿El lápiz se mantuvo tapando el punto rojo o saltó a un lado?';
+                el.blinkText.innerHTML = '<strong>Paso 2/3 (Cierra SOLO tu Ojo Izquierdo):</strong> Sin mover las manos ni la cabeza, <strong>cierra tu ojo izquierdo</strong> y mira solo con el derecho. ¿Qué pasó con el punto rojo?';
                 [
-                    { label: 'Se mantuvo (no saltó)', val: false },
-                    { label: 'Saltó a un lado', val: true }
+                    { label: '✓ Siguió dentro/tapado (NO saltó)', val: false },
+                    { label: '↗ Se salió a un lado (SÍ saltó)', val: true }
                 ].forEach((opt) => {
-                    const b = document.createElement('button');
-                    b.type = 'button';
-                    b.className = 'flex-1 py-1.5 rounded bg-slate-800 hover:bg-purple-600 border border-slate-600 font-bold';
-                    b.textContent = opt.label;
-                    b.onclick = () => { blinkLeftJump = opt.val; blinkStep = 3; renderBlinkWizard(); };
-                    el.blinkActions.appendChild(b);
+                    addBtn(opt.label, 'flex-1 py-1.5 rounded bg-slate-800 hover:bg-purple-600 border border-slate-600 font-bold', () => {
+                        blinkLeftJump = opt.val; blinkStep = 3; renderBlinkWizard();
+                    });
+                });
+                addBtn('↩', 'py-1.5 px-2.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold', () => {
+                    blinkStep = 1; renderBlinkWizard();
                 });
             } else if (blinkStep === 3) {
-                el.blinkText.textContent = 'Paso 3/3: Ahora abre ambos y CIERRA SOLO TU OJO DERECHO. ¿El lápiz se mantuvo o saltó?';
+                el.blinkText.innerHTML = '<strong>Paso 3/3 (Cierra SOLO tu Ojo Derecho):</strong> Abre ambos ojos para confirmar que sigue encuadrado. Ahora, sin moverte, <strong>cierra tu ojo derecho</strong> y mira solo con el izquierdo. ¿Qué pasó con el punto rojo?';
                 [
-                    { label: 'Se mantuvo', val: false },
-                    { label: 'Saltó a un lado', val: true }
+                    { label: '✓ Siguió dentro/tapado (NO saltó)', val: false },
+                    { label: '↗ Se salió a un lado (SÍ saltó)', val: true }
                 ].forEach((opt) => {
-                    const b = document.createElement('button');
-                    b.type = 'button';
-                    b.className = 'flex-1 py-1.5 rounded bg-slate-800 hover:bg-emerald-600 border border-slate-600 font-bold';
-                    b.textContent = opt.label;
-                    b.onclick = () => {
+                    addBtn(opt.label, 'flex-1 py-1.5 rounded bg-slate-800 hover:bg-emerald-600 border border-slate-600 font-bold', () => {
                         const rightJump = opt.val;
-                        // Si al cerrar izq NO saltó y al cerrar der SÍ saltó -> ojo derecho dominante
-                        if (!blinkLeftJump && rightJump) state.dominantEye = 'right';
-                        else if (blinkLeftJump && !rightJump) state.dominantEye = 'left';
-                        else state.dominantEye = 'center';
-                        blinkStep = 0;
-                        tone(880, 0.1);
-                        renderBlinkWizard();
-                        render();
-                    };
-                    el.blinkActions.appendChild(b);
+                        if (!blinkLeftJump && rightJump) {
+                            finishBlinkDiagnosis('right', '¿Por qué? A distancia larga, al cerrar tu ojo izquierdo el punto rojo NO se movió (tu ojo derecho mantuvo la puntería), pero al cerrar el derecho el punto saltó fuera.');
+                        } else if (blinkLeftJump && !rightJump) {
+                            finishBlinkDiagnosis('left', '¿Por qué? A distancia larga, al cerrar tu ojo derecho el punto rojo NO se movió (tu ojo izquierdo mantuvo la puntería), pero al cerrar el izquierdo el punto saltó fuera.');
+                        } else {
+                            finishBlinkDiagnosis('center', '¿Por qué? Al cerrar cada ojo por separado el desplazamiento fue equivalente, indicando una visión binocular equilibrada (central).');
+                        }
+                    });
+                });
+                addBtn('↩', 'py-1.5 px-2.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold', () => {
+                    blinkStep = 2; renderBlinkWizard();
                 });
             }
         }
@@ -738,8 +882,8 @@
             if (Engine && Engine.Gyro) Engine.Gyro.stop();
         }
 
-        function stopCamera() {
-            if (isCameraFull) setCameraFull(false);
+        function stopCamera(keepFull = false) {
+            if (!keepFull && isCameraFull) setCameraFull(false);
             stopAutoLoop();
             clearInterval(countdownTimer);
             el.countdown.classList.add('hidden');
@@ -748,10 +892,12 @@
                 cameraStream = null;
             }
             el.video.srcObject = null;
-            el.camWrap.classList.add('hidden');
-            el.camControls.classList.add('hidden');
-            el.captureRow.classList.add('hidden');
-            el.camBtn.textContent = '📷 Activar Cámara';
+            if (!keepFull) {
+                el.camWrap.classList.add('hidden');
+                el.camControls.classList.add('hidden');
+                el.captureRow.classList.add('hidden');
+                el.camBtn.textContent = '📷 Activar Cámara';
+            }
         }
 
         function drawAutoLoop(timestamp) {
@@ -864,6 +1010,116 @@
 
             drawBinocularPreview(offsetPct);
 
+            // --- TEST AUTOMÁTICO DE PARPADEO CON CÁMARA (DISTANCIA LARGA + DETECTA OJO ABIERTO / CERRADO) ---
+            if (blinkAutoActive && blinkStep >= 1 && blinkStep <= 3) {
+                const hasEyelids = typeof det.leftClosed === 'boolean' && typeof det.rightClosed === 'boolean';
+                const ipdBlink = smoothEyeR.x - smoothEyeL.x;
+                const tooClose = ipdBlink > 0.21;
+                // Si el video está en espejo, el ojo izquierdo de la persona corresponde al lado izquierdo visual (eyeL);
+                // sin espejo, el ojo izquierdo de la persona es el lado derecho de la imagen (eyeR).
+                const userLeftClosed = mirrorVideo ? det.leftClosed : det.rightClosed;
+                const userRightClosed = mirrorVideo ? det.rightClosed : det.leftClosed;
+                let stepMsg = '';
+                let stepOk = false;
+
+                if (!hasEyelids) {
+                    stepMsg = '⏳ Esperando IA de párpados (MediaPipe)... o usa Modo Manual';
+                } else if (tooClose) {
+                    blinkHold = 0;
+                    stepMsg = '↔️ Aléjate a 1.5–2.0 m (de cerca siempre da Central)';
+                } else if (blinkStep === 1) {
+                    stepOk = !userLeftClosed && !userRightClosed;
+                    stepMsg = stepOk
+                        ? `👁️ Ambos ojos abiertos detectados (${Math.round((blinkHold / 10) * 100)}%)`
+                        : '👁️ Abre AMBOS ojos mirando el punto rojo';
+                    if (stepOk) {
+                        blinkHold += 1;
+                        if (blinkHold >= 10) {
+                            blinkBaseOffset = offsetPct;
+                            blinkHold = 0;
+                            blinkStep = 2;
+                            tone(740, 0.09);
+                            renderBlinkWizard();
+                        }
+                    } else {
+                        blinkHold = Math.max(0, blinkHold - 1);
+                    }
+                } else if (blinkStep === 2) {
+                    stepOk = userLeftClosed && !userRightClosed;
+                    stepMsg = stepOk
+                        ? `😉 Ojo IZQUIERDO cerrado detectado (${Math.round((blinkHold / 8) * 100)}%)`
+                        : '😉 Cierra SOLO tu ojo IZQUIERDO (mantén el derecho abierto)';
+                    if (stepOk) {
+                        blinkHold += 1;
+                        if (blinkHold >= 8) {
+                            blinkShiftLeftClosed = Math.abs(offsetPct - blinkBaseOffset);
+                            blinkHold = 0;
+                            blinkStep = 3;
+                            tone(880, 0.09);
+                            renderBlinkWizard();
+                        }
+                    } else {
+                        blinkHold = Math.max(0, blinkHold - 1);
+                    }
+                } else if (blinkStep === 3) {
+                    stepOk = !userLeftClosed && userRightClosed;
+                    stepMsg = stepOk
+                        ? `😉 Ojo DERECHO cerrado detectado (${Math.round((blinkHold / 8) * 100)}%)`
+                        : '😉 Cierra SOLO tu ojo DERECHO (mantén el izquierdo abierto)';
+                    if (stepOk) {
+                        blinkHold += 1;
+                        if (blinkHold >= 8) {
+                            blinkShiftRightClosed = Math.abs(offsetPct - blinkBaseOffset);
+                            const diffShift = blinkShiftRightClosed - blinkShiftLeftClosed;
+                            let detectedEye = 'center';
+                            let reason = '';
+                            if (diffShift >= 6 || (Math.abs(diffShift) < 6 && blinkBaseOffset > 12)) {
+                                detectedEye = 'right';
+                                reason = `¿Por qué? Al cerrar tu ojo derecho tu alineación varió más (Δ${blinkShiftRightClosed}% vs Δ${blinkShiftLeftClosed}% al cerrar el izquierdo) y tu eje natural se ubica en ${blinkBaseOffset > 0 ? '+' : ''}${blinkBaseOffset}%, confirmando dominancia derecha.`;
+                            } else if (diffShift <= -6 || (Math.abs(diffShift) < 6 && blinkBaseOffset < -12)) {
+                                detectedEye = 'left';
+                                reason = `¿Por qué? Al cerrar tu ojo izquierdo tu alineación varió más (Δ${blinkShiftLeftClosed}% vs Δ${blinkShiftRightClosed}% al cerrar el derecho) y tu eje natural se ubica en ${blinkBaseOffset}%, confirmando dominancia izquierda.`;
+                            } else {
+                                detectedEye = 'center';
+                                reason = `¿Por qué? Al cerrar cada ojo tu variación fue equilibrada (ΔIzq ${blinkShiftLeftClosed}% vs ΔDer ${blinkShiftRightClosed}%) y tu eje natural se mantiene centrado (${blinkBaseOffset > 0 ? '+' : ''}${blinkBaseOffset}%).`;
+                            }
+                            finishBlinkDiagnosis(detectedEye, reason);
+                        }
+                    } else {
+                        blinkHold = Math.max(0, blinkHold - 1);
+                    }
+                }
+
+                octx.save();
+                octx.strokeStyle = stepOk ? '#10b981' : '#a855f7';
+                octx.lineWidth = 4;
+                octx.strokeRect(2, 2, OW - 4, OH - 4);
+                octx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+                octx.beginPath();
+                octx.roundRect(OW * 0.06, OH * 0.60, OW * 0.88, 44, 8);
+                octx.fill();
+                octx.fillStyle = stepOk ? '#6ee7b7' : '#e9d5ff';
+                octx.font = 'bold 12px sans-serif';
+                octx.textAlign = 'center';
+                octx.fillText(stepMsg, OW / 2, OH * 0.60 + 18);
+                octx.fillStyle = '#cbd5e1';
+                octx.font = 'bold 10px monospace';
+                octx.fillText(
+                    hasEyelids
+                        ? `Ojo Izq: ${userLeftClosed ? 'CERRADO' : 'ABIERTO'}  |  Ojo Der: ${userRightClosed ? 'CERRADO' : 'ABIERTO'}`
+                        : 'IA cargando párpados...',
+                    OW / 2,
+                    OH * 0.60 + 36
+                );
+                octx.restore();
+
+                el.liveReadout.textContent = stepMsg;
+                const bPct = blinkStep === 1 ? Math.round((blinkHold / 10) * 100) : Math.round((blinkHold / 8) * 100);
+                el.stablePct.textContent = `${bPct}%`;
+                el.stableBar.style.width = `${bPct}%`;
+                return;
+            }
+
             // --- MODO ENTRENADOR DE BAJADA (MEMORIA MUSCULAR + DETECTOR HEAD LIFT) ---
             if (mode === 'drill') {
                 const targetMm = state.visionResult ? state.visionResult.offsetMm : 0;
@@ -945,18 +1201,35 @@
                 return;
             }
 
-            // --- MODO AUTOMÁTICO (SOLO CAPTURA AL 100% CON CENTRO DE VISIÓN GARANTIZADO) ---
+            // --- MODO AUTOMÁTICO (DISTANCIA LARGA 1.2–2.0 m • SOLO CAPTURA AL 100%) ---
             const midYNorm = (smoothEyeL.y + smoothEyeR.y) / 2;
             const ipdNorm = smoothEyeR.x - smoothEyeL.x;
             const headOk = Math.abs(tiltDeg) <= 2.5;
-            const heightOk = Math.abs(midYNorm - 0.38) <= 0.12;
-            const distOk = ipdNorm >= 0.12 && ipdNorm <= 0.42;
+            const heightOk = Math.abs(midYNorm - 0.38) <= 0.14;
+            // Distancia larga real (1.2–2.0 m): evita convergencia de cerca que siempre arroja Central
+            const distOk = ipdNorm >= 0.045 && ipdNorm <= 0.21;
             const phoneOk = Math.abs(phoneRoll) <= 3.0;
 
             let minValidPct = -100, maxValidPct = 100;
             if (state.dominantEye === 'right') { minValidPct = 0; maxValidPct = 100; }
             else if (state.dominantEye === 'left') { minValidPct = -100; maxValidPct = 0; }
-            else { minValidPct = -20; maxValidPct = 20; }
+            else if (state.dominantEye === 'center') { minValidPct = -20; maxValidPct = 20; }
+            // Si state.dominantEye === 'auto', permite todo el rango fisiológico (-100..+100) para descubrirlo automáticamente!
+
+            // Pausa de enfriamiento entre tomas automáticas (o si ya completó las 3 tomas)
+            if (autoSeries.length >= AUTO_SERIES_TARGET) {
+                el.liveReadout.textContent = '✅ Serie 3/3 completada — Revisa tu Centro de Visión';
+                el.stablePct.textContent = '3/3';
+                el.stableBar.style.width = '100%';
+                return;
+            }
+            if (performance.now() < autoCooldownUntil) {
+                const waitS = ((autoCooldownUntil - performance.now()) / 1000).toFixed(1);
+                el.liveReadout.textContent = `📸 Toma ${autoSeries.length}/${AUTO_SERIES_TARGET} guardada — Re-alinéate (${waitS}s)...`;
+                el.stablePct.textContent = `${autoSeries.length}/${AUTO_SERIES_TARGET}`;
+                el.stableBar.style.width = '0%';
+                return;
+            }
 
             const axisAligned = offsetPct >= minValidPct && offsetPct <= maxValidPct;
             const allAligned = headOk && heightOk && distOk && phoneOk && axisAligned;
@@ -965,7 +1238,9 @@
             if (!phoneOk) {
                 guideMsg = `⚖️ Endereza el celular (${phoneRoll > 0 ? '+' : ''}${phoneRoll}° • máx ±3°)`;
             } else if (!distOk) {
-                guideMsg = ipdNorm < 0.12 ? '🔍 Acércate un poco más a la cámara' : '↔️ Aléjate un poco de la cámara';
+                guideMsg = ipdNorm < 0.045
+                    ? '🔍 Muy lejos: acércate un poco o sube el Zoom (1.5x–2x)'
+                    : '↔️ Muy cerca: aléjate a 1.2–2.0 m (de cerca siempre da Central)';
             } else if (!heightOk) {
                 guideMsg = midYNorm < 0.38 ? '⬇️ Baja tus ojos al punto rojo' : '⬆️ Sube tus ojos al punto rojo';
             } else if (!headOk) {
@@ -1033,17 +1308,116 @@
             el.stablePct.textContent = `${pctStable}%`;
             el.stableBar.style.width = `${pctStable}%`;
 
-            // SOLO captura cuando llega estrictamente al 100% garantizado
+            // SOLO captura cuando llega estrictamente al 100% garantizado (SIN salir de Pantalla Full)
             if (autoCaptureEnabled && allAligned && isSteady && dispersionOk && pctStable === 100 && stableFrames >= STABLE_TARGET) {
                 stableFrames = 0;
                 recentOffsets = [];
                 tone(1046, 0.14);
-                captureFrame(true);
+                captureAutoSeriesShot(offsetPct, offsetMm, tiltDeg);
             }
         }
 
-        async function startCamera(deviceId) {
-            stopCamera();
+        function renderSeriesOverlay() {
+            if (autoSeries.length === 0) {
+                el.seriesOverlay.classList.add('hidden');
+                return;
+            }
+            el.seriesOverlay.classList.remove('hidden');
+            el.seriesTitle.textContent = autoSeries.length >= AUTO_SERIES_TARGET
+                ? `✅ Serie Completa (${AUTO_SERIES_TARGET}/${AUTO_SERIES_TARGET}) — Centro de Visión Definido`
+                : `📸 Tomas Automáticas (${autoSeries.length}/${AUTO_SERIES_TARGET})`;
+
+            el.seriesThumbs.innerHTML = autoSeries.map((s, i) => `
+                <div class="bg-slate-900 rounded-lg p-1 border border-slate-700 text-center">
+                    ${s.thumb ? `<img src="${s.thumb}" class="w-full h-12 object-cover rounded mb-0.5">` : ''}
+                    <span class="text-[9px] font-bold text-cyan-300 block">T${i + 1}: ${s.offsetPct > 0 ? '+' : ''}${s.offsetPct}% (${s.offsetMm}mm)</span>
+                </div>
+            `).join('');
+
+            if (autoSeries.length >= AUTO_SERIES_TARGET) {
+                const n = autoSeries.length;
+                const avgPct = Math.round(autoSeries.reduce((a, s) => a + s.offsetPct, 0) / n);
+                const avgMm = Number((autoSeries.reduce((a, s) => a + s.offsetMm, 0) / n).toFixed(1));
+                const avgTilt = Number((autoSeries.reduce((a, s) => a + s.tiltDeg, 0) / n).toFixed(1));
+                const diag = classifyVision(avgPct, avgMm, state.dominantEye);
+
+                // Si estaba en modo Ojo Dominante Automático, fijar e iluminar el ojo detectado!
+                if (state.dominantEye === 'auto') {
+                    state.dominantEye = diag.eyeKey;
+                }
+                const finalRes = {
+                    classification: diag.classification,
+                    eyeKey: diag.eyeKey,
+                    offsetPct: avgPct,
+                    offsetMm: avgMm,
+                    tiltDeg: avgTilt,
+                    cueAngleDeg: 0,
+                    elbowMm: 0,
+                    dominantEye: state.dominantEye,
+                    dominanceMatch: diag.dominanceMatch,
+                    advice: diag.advice,
+                    date: new Date().toLocaleDateString()
+                };
+                state.visionResult = finalRes;
+                const lastShot = autoSeries[autoSeries.length - 1];
+                state.visionHistory.push({ ...finalRes, thumb: lastShot.thumb || '' });
+                if (state.visionHistory.length > 8) state.visionHistory.shift();
+                render();
+
+                el.seriesFinal.innerHTML = `<strong class="text-emerald-300">${diag.classification}</strong><br>Promedio 3 tomas: <strong>${avgPct > 0 ? '+' : ''}${avgPct}% (≈ ${avgMm > 0 ? '+' : ''}${avgMm} mm)</strong> • Cabeza: ${avgTilt}°<br><span class="text-purple-200 font-normal">${diag.justification}</span>`;
+                el.seriesFinal.classList.remove('hidden');
+                el.seriesActions.classList.remove('hidden');
+            } else {
+                el.seriesFinal.classList.add('hidden');
+                el.seriesActions.classList.add('hidden');
+            }
+        }
+
+        function captureAutoSeriesShot(offsetPct, offsetMm, tiltDeg) {
+            const video = el.video;
+            if (!video.videoWidth || !video.videoHeight) return;
+
+            // Flash visual breve
+            el.flash.classList.remove('opacity-0');
+            el.flash.classList.add('opacity-70');
+            setTimeout(() => { el.flash.classList.remove('opacity-70'); el.flash.classList.add('opacity-0'); }, 180);
+
+            const off = document.createElement('canvas');
+            off.width = video.videoWidth;
+            off.height = video.videoHeight;
+            const ctx = off.getContext('2d');
+            ctx.save();
+            const sw = video.videoWidth / digitalZoom;
+            const sh = video.videoHeight / digitalZoom;
+            const sx = (video.videoWidth - sw) / 2;
+            const sy = (video.videoHeight - sh) / 2;
+            if (mirrorVideo) { ctx.translate(off.width, 0); ctx.scale(-1, 1); }
+            ctx.drawImage(video, sx, sy, sw, sh, 0, 0, off.width, off.height);
+            ctx.restore();
+
+            const W = off.width, H = off.height;
+            const axisX = (guideX / 100) * W;
+            const eyeL = { x: smoothEyeL.x * W, y: smoothEyeL.y * H };
+            const eyeR = { x: smoothEyeR.x * W, y: smoothEyeR.y * H };
+            const ipd = Math.max(20, eyeR.x - eyeL.x);
+            const chinY = Math.min(H - 20, Math.max(eyeL.y, eyeR.y) + ipd * 1.15);
+            const frontY = Math.min(H - 6, chinY + ipd * 0.7);
+            const pts = [eyeL, eyeR, { x: axisX, y: chinY }, { x: axisX, y: frontY }, { x: axisX, y: frontY }];
+
+            autoSeries.push({
+                offsetPct,
+                offsetMm,
+                tiltDeg,
+                thumb: createThumbnail(off),
+                canvas: off,
+                points: pts
+            });
+            autoCooldownUntil = performance.now() + 2600;
+            renderSeriesOverlay();
+        }
+
+        async function startCamera(deviceId, keepFull = false) {
+            stopCamera(keepFull);
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                 el.camMsg.textContent = 'Este navegador no permite acceso a cámara. Usa "📁 Foto" o abre en HTTPS/Live Server.';
                 return;
@@ -1173,22 +1547,36 @@
 
             const r = Math.max(8, Math.round(W * 0.011));
             const lineW = Math.max(2, Math.round(W * 0.003));
-            const fontSize = Math.max(13, Math.round(W * 0.02));
+            const fontSize = Math.max(12, Math.round(W * 0.018));
 
-            measurePoints.forEach((pt, idx) => {
-                const meta = MEASURE_STEPS[idx];
-                if (!meta) return;
+            function drawTag(text, x, y, color, align) {
                 ctx.save();
-                ctx.strokeStyle = meta.color;
-                ctx.fillStyle = meta.color;
-                ctx.lineWidth = lineW;
-                ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2); ctx.stroke();
-                ctx.beginPath(); ctx.arc(pt.x, pt.y, Math.max(2, r * 0.3), 0, Math.PI * 2); ctx.fill();
                 ctx.font = `bold ${fontSize}px sans-serif`;
-                ctx.fillStyle = '#0f172a'; ctx.fillText(meta.label, pt.x + r + 5, pt.y - 4);
-                ctx.fillStyle = meta.color; ctx.fillText(meta.label, pt.x + r + 4, pt.y - 5);
+                const padX = Math.max(6, Math.round(fontSize * 0.45));
+                const padY = Math.max(3, Math.round(fontSize * 0.25));
+                const tw = ctx.measureText(text).width;
+                const boxW = tw + padX * 2;
+                const boxH = fontSize + padY * 2;
+                let bx = align === 'right' ? (x - boxW) : x;
+                bx = Math.max(4, Math.min(W - boxW - 4, bx));
+                let by = y - boxH / 2;
+                by = Math.max(4, Math.min(H - boxH - 4, by));
+
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+                ctx.strokeStyle = color;
+                ctx.lineWidth = Math.max(1.5, lineW * 0.7);
+                ctx.beginPath();
+                if (ctx.roundRect) ctx.roundRect(bx, by, boxW, boxH, 6);
+                else ctx.rect(bx, by, boxW, boxH);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = color;
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, bx + padX, by + boxH / 2 + 0.5);
                 ctx.restore();
-            });
+            }
 
             if (measurePoints.length < 5) {
                 el.stepBanner.textContent = MEASURE_STEPS[measurePoints.length].prompt;
@@ -1259,6 +1647,24 @@
                 el.saveResBtn.classList.remove('hidden');
                 el.dlResBtn.classList.remove('hidden');
             }
+
+            // Dibujar puntos y etiquetas claras con fondo oscuro y lados opuestos para que NUNCA se solapen
+            measurePoints.forEach((pt, idx) => {
+                const meta = MEASURE_STEPS[idx];
+                if (!meta) return;
+                ctx.save();
+                ctx.strokeStyle = meta.color;
+                ctx.fillStyle = meta.color;
+                ctx.lineWidth = lineW;
+                ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.arc(pt.x, pt.y, Math.max(2, r * 0.3), 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+
+                // Izquierda para Pupila Izq (0) y Taco Frente (3); Derecha para Pupila Der (1), Taco Barbilla (2) y Codo (4)
+                const putLeft = idx === 0 || idx === 3;
+                const tagX = putLeft ? (pt.x - r - 8) : (pt.x + r + 8);
+                drawTag(meta.label, tagX, pt.y, meta.color, putLeft ? 'right' : 'left');
+            });
 
             // Lupa Táctil 3x activa al arrastrar o colocar un punto
             if (activePointer && Engine && Engine.drawMagnifier) {
@@ -1366,7 +1772,7 @@
                 el.drillBest.textContent = `Récord: ${state.drillBestReps}`;
                 el.camMsg.innerHTML = '<strong>Entrenador de Bajada:</strong> baja a tu postura y clava tu iris en la zona verde durante 1s para sumar una repetición correcta.';
             } else if (mode === 'auto') {
-                el.camMsg.innerHTML = '<strong>Modo Automático:</strong> mira el punto rojo central alineando un lápiz/dedo. Al estabilizarte 2s toma la foto automática (puedes afinar los puntos con Lupa 3x).';
+                el.camMsg.innerHTML = '<strong>Modo Automático (Distancia Larga 1.2–2.0 m):</strong> aléjate a 1.2–2.0 m (usa <em>Zoom</em> si hace falta) y mira el punto rojo. Al llegar al 100% toma 3 fotos sin salir de Full Cámara.';
             } else {
                 el.camMsg.innerHTML = '<strong>Modo 5 Puntos (Mesa):</strong> captura tu postura de frente o sube una foto y marca los 5 puntos con la <strong>Lupa Táctil 3x</strong>.';
             }
@@ -1382,13 +1788,17 @@
             el.eyeGuide.textContent = EYE_GUIDES[state.dominantEye];
             el.eyeBtns.forEach((b) => {
                 const active = b.dataset.eye === state.dominantEye;
-                b.classList.toggle('bg-purple-600', active);
-                b.classList.toggle('border-purple-400', active);
+                if (active) {
+                    b.className = 'tm-tr-eye py-1.5 rounded-lg bg-emerald-400 text-slate-950 border-2 border-emerald-200 font-black text-[10px] sm:text-[11px] shadow-[0_0_16px_rgba(52,211,153,0.9)] ring-2 ring-emerald-300/70 transition-all';
+                } else {
+                    b.className = 'tm-tr-eye py-1.5 rounded-lg bg-slate-800 text-slate-200 border border-slate-600 hover:bg-slate-700 font-bold text-[10px] sm:text-[11px] transition-all';
+                }
             });
 
+            const eyeLabelMap = { auto: 'Auto', left: 'Izquierdo', center: 'Central', right: 'Derecho' };
             el.savedBadge.textContent = state.visionResult
-                ? `Guardado: ${state.visionResult.classification} (${state.visionResult.offsetMm > 0 ? '+' : ''}${state.visionResult.offsetMm} mm)`
-                : 'Sin calibrar aún';
+                ? `Guardado: ${state.visionResult.classification} (${state.visionResult.offsetMm > 0 ? '+' : ''}${state.visionResult.offsetMm} mm) • Ojo Dom.: ${eyeLabelMap[state.dominantEye] || state.dominantEye}`
+                : `Ojo Dom. activo: ${eyeLabelMap[state.dominantEye] || state.dominantEye} • Sin calibrar aún`;
 
             if (state.visionSamples.length > 0) {
                 const n = state.visionSamples.length;
@@ -1412,16 +1822,69 @@
         el.modeManual.addEventListener('click', () => setMode('manual'));
         el.autoCapChk.addEventListener('change', (e) => { autoCaptureEnabled = e.target.checked; stableFrames = 0; });
 
-        el.blinkBtn.addEventListener('click', () => { blinkStep = blinkStep === 0 ? 1 : 0; renderBlinkWizard(); });
+        el.blinkBtn.addEventListener('click', () => {
+            if (blinkStep === 0) {
+                blinkStep = -1; // Inicia siempre en Paso 0 (Preparación explícita a distancia larga)
+                blinkHold = 0;
+                blinkAutoActive = false;
+            } else {
+                blinkStep = 0;
+                blinkAutoActive = false;
+            }
+            renderBlinkWizard();
+        });
         el.helpBtn.addEventListener('click', () => el.helpBox.classList.toggle('hidden'));
         el.helpClose.addEventListener('click', () => el.helpBox.classList.add('hidden'));
         el.camFullBtn.addEventListener('click', () => setCameraFull(!isCameraFull));
         el.cfExit.addEventListener('click', () => setCameraFull(false));
-        el.cfFlip.addEventListener('click', () => { selectedDeviceId = ''; currentFacing = currentFacing === 'environment' ? 'user' : 'environment'; startCamera(''); });
+        el.cfFlip.addEventListener('click', () => { selectedDeviceId = ''; currentFacing = currentFacing === 'environment' ? 'user' : 'environment'; startCamera('', isCameraFull); });
         el.cfMirror.addEventListener('click', () => { mirrorVideo = !mirrorVideo; applyVideoTransform(); });
         el.cfSnap.addEventListener('click', () => captureFrame(false));
+        el.seriesReset.addEventListener('click', () => { autoSeries = []; stableFrames = 0; recentOffsets = []; autoCooldownUntil = 0; renderSeriesOverlay(); });
+        el.seriesNew.addEventListener('click', () => { autoSeries = []; stableFrames = 0; recentOffsets = []; autoCooldownUntil = 0; renderSeriesOverlay(); });
+        el.seriesOpen.addEventListener('click', () => {
+            if (autoSeries.length === 0) return;
+            const last = autoSeries[autoSeries.length - 1];
+            openImageForMeasurement(last.canvas, last.points);
+        });
         el.compareBtn.addEventListener('click', () => { el.compareBox.classList.toggle('hidden'); renderCompareBox(); });
         el.compareClose.addEventListener('click', () => el.compareBox.classList.add('hidden'));
+        el.clearHistBtn.addEventListener('click', () => { state.visionHistory = []; saveState(state); renderCompareBox(); });
+        el.drillResetBtn.addEventListener('click', () => {
+            drillReps = 0; drillHoldFrames = 0; drillLocked = false; drillBaselineY = null; headLiftCount = 0; headLiftAlertFrames = 0;
+            el.drillReps.textContent = '0 reps';
+            el.drillBest.textContent = `Récord: ${state.drillBestReps} • Head Lift: 0`;
+        });
+        el.resetAllBtn.addEventListener('click', () => {
+            state.visionResult = null;
+            state.visionSamples = [];
+            state.dominantEye = 'auto';
+            autoSeries = [];
+            measurePoints = [];
+            lastAnalysis = null;
+            capturedBitmap = null;
+            blinkStep = 0;
+            blinkAutoActive = false;
+            blinkHold = 0;
+            stableFrames = 0;
+            recentOffsets = [];
+            autoCooldownUntil = 0;
+            drillReps = 0;
+            drillHoldFrames = 0;
+            drillLocked = false;
+            drillBaselineY = null;
+            headLiftCount = 0;
+            el.measureWrap.classList.add('hidden');
+            el.resultBox.classList.add('hidden');
+            if (cameraStream) {
+                el.camWrap.classList.remove('hidden');
+                el.captureRow.classList.remove('hidden');
+                if (!autoLoopId) autoLoopId = requestAnimationFrame(drawAutoLoop);
+            }
+            renderBlinkWizard();
+            renderSeriesOverlay();
+            render();
+        });
 
         el.rBack.addEventListener('input', (e) => { state.backswingMs = Number(e.target.value); render(); });
         el.rCue.addEventListener('input', (e) => { state.pauseCueMs = Number(e.target.value); render(); });
@@ -1429,13 +1892,33 @@
         el.rFol.addEventListener('input', (e) => { state.followMs = Number(e.target.value); render(); });
         el.play.addEventListener('click', () => { if (cadenceRunning) stopCadence(); else { cadenceRunning = true; el.play.textContent = '⏹ Detener'; runStep(0); } });
 
-        el.eyeBtns.forEach((b) => b.addEventListener('click', () => { state.dominantEye = b.dataset.eye; render(); if (measurePoints.length === 5) redrawMeasurement(); }));
+        el.eyeBtns.forEach((b) => b.addEventListener('click', () => {
+            const chosen = b.dataset.eye;
+            state.dominantEye = chosen;
+            // Si el usuario define manualmente su ojo dominante, respetarlo y actualizar el resultado guardado/en vivo
+            if (state.visionResult && chosen !== 'auto') {
+                state.visionResult.dominantEye = chosen;
+                const d = classifyVision(state.visionResult.offsetPct, state.visionResult.offsetMm, chosen);
+                state.visionResult.dominanceMatch = d.dominanceMatch;
+            }
+            if (lastAnalysis && chosen !== 'auto') {
+                lastAnalysis.dominantEye = chosen;
+            }
+            if (blinkStep === 4) {
+                blinkStep = 0;
+                renderBlinkWizard();
+            }
+            stableFrames = 0;
+            recentOffsets = [];
+            render();
+            if (measurePoints.length === 5) redrawMeasurement();
+        }));
         el.fullBtn.addEventListener('click', () => setVisionFull(!isVisionFull));
-        el.camBtn.addEventListener('click', () => { if (cameraStream) stopCamera(); else startCamera(selectedDeviceId || ''); });
+        el.camBtn.addEventListener('click', () => { if (cameraStream) stopCamera(false); else startCamera(selectedDeviceId || '', false); });
         el.uploadBtn.addEventListener('click', () => el.uploadInput.click());
         el.uploadInput.addEventListener('change', (e) => { loadUploadedPhoto(e.target.files[0]); e.target.value = ''; });
-        el.camSelect.addEventListener('change', (e) => { selectedDeviceId = e.target.value; startCamera(selectedDeviceId); });
-        el.flipBtn.addEventListener('click', () => { selectedDeviceId = ''; currentFacing = currentFacing === 'environment' ? 'user' : 'environment'; startCamera(''); });
+        el.camSelect.addEventListener('change', (e) => { selectedDeviceId = e.target.value; startCamera(selectedDeviceId, isCameraFull); });
+        el.flipBtn.addEventListener('click', () => { selectedDeviceId = ''; currentFacing = currentFacing === 'environment' ? 'user' : 'environment'; startCamera('', isCameraFull); });
         el.mirrorBtn.addEventListener('click', () => { mirrorVideo = !mirrorVideo; applyVideoTransform(); });
         el.zoomInput.addEventListener('input', (e) => { digitalZoom = Number(e.target.value); applyVideoTransform(); });
         el.guideInput.addEventListener('input', (e) => { guideX = Number(e.target.value); applyVideoTransform(); });
@@ -1463,11 +1946,32 @@
         el.canvas.addEventListener('touchend', onPointerUp);
 
         el.undoPtBtn.addEventListener('click', () => { if (measurePoints.length > 0) { measurePoints.pop(); lastAnalysis = null; redrawMeasurement(); } });
-        el.redoPtsBtn.addEventListener('click', () => { measurePoints = []; lastAnalysis = null; redrawMeasurement(); });
+        el.redoPtsBtn.addEventListener('click', () => {
+            measurePoints = [];
+            lastAnalysis = null;
+            autoSeries = [];
+            stableFrames = 0;
+            recentOffsets = [];
+            autoCooldownUntil = 0;
+            renderSeriesOverlay();
+            redrawMeasurement();
+        });
         el.retakeBtn.addEventListener('click', () => {
             el.measureWrap.classList.add('hidden');
+            measurePoints = [];
+            lastAnalysis = null;
+            autoSeries = [];
             stableFrames = 0;
-            if (cameraStream) { el.camWrap.classList.remove('hidden'); el.captureRow.classList.remove('hidden'); if (!autoLoopId) autoLoopId = requestAnimationFrame(drawAutoLoop); }
+            recentOffsets = [];
+            autoCooldownUntil = 0;
+            renderSeriesOverlay();
+            if (cameraStream) {
+                el.camWrap.classList.remove('hidden');
+                el.captureRow.classList.remove('hidden');
+                if (!autoLoopId) autoLoopId = requestAnimationFrame(drawAutoLoop);
+            } else {
+                startCamera(selectedDeviceId || '', false);
+            }
         });
 
         el.addSampleBtn.addEventListener('click', () => {
