@@ -139,6 +139,18 @@
             <!-- Tarjetas generadas dinámicamente desde js/config.js -->
         </main>
 
+        <!-- Plan de Entrenamiento Semanal Automático (20 min/día) -->
+        <section id="weekly-plan-section" class="w-full max-w-7xl mt-4 tm-glass rounded-2xl p-3 sm:p-4 text-white shadow-xl border border-emerald-500/30">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div>
+                    <h2 class="text-xs sm:text-sm font-black uppercase tracking-wider text-emerald-300">📅 Plan Semanal Automático (20 min/día)</h2>
+                    <p id="weekly-plan-focus" class="text-[11px] text-slate-200"></p>
+                </div>
+                <button id="btn-toggle-plan" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-cyan-300">👁️ Ver Plan (7 días)</button>
+            </div>
+            <div id="weekly-plan-grid" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2 text-xs"></div>
+        </section>
+
         <footer class="mt-auto pt-6 sm:pt-10 pb-2 text-center w-full">
             <p class="text-slate-200 text-xs sm:text-sm font-medium tracking-wide tm-subtitle-shadow">
                 &copy; <span id="anio-actual"></span> Desarrollado por Juan Miguel Rios Redondo<br class="block sm:hidden"> | Tiro Maestro

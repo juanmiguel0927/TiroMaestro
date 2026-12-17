@@ -110,6 +110,15 @@
                                 <span id="tm-dr-offset-label" class="text-yellow-300 font-bold">0.0</span>
                             </div>
                             <input id="tm-dr-offset" type="range" min="-5" max="5" step="0.5" class="w-full accent-yellow-400 mb-2">
+                            <div class="bg-amber-950/40 border border-amber-500/35 rounded-lg p-2 mb-2 space-y-1">
+                                <span class="block text-[9px] font-bold uppercase text-amber-300">🎯 Calibrar Mesa en 1 Tiro (Base 50)</span>
+                                <span class="block text-[10px] text-slate-300 leading-tight">Tira <strong>50 → 30</strong> (debe caer en <strong>20</strong>). ¿Dónde cayó real?</span>
+                                <div class="flex gap-1.5">
+                                    <input id="tm-dr-cal-real" type="number" step="0.5" min="5" max="35" placeholder="Ej: 22" class="w-20 bg-slate-900 text-white px-2 py-1 rounded border border-slate-600 text-[11px] font-bold">
+                                    <button id="tm-dr-cal-apply" type="button" class="flex-1 py-1 px-2 rounded bg-amber-600 hover:bg-amber-500 text-white font-bold text-[10px]">Aplicar Factor</button>
+                                </div>
+                                <p id="tm-dr-cal-msg" class="text-[10px] text-emerald-300 font-semibold hidden"></p>
+                            </div>
                         </div>
                         <div class="bg-slate-800/90 rounded-lg p-2.5 border border-cyan-500/30">
                             <p class="text-[10px] uppercase text-slate-400 font-bold">Compensación Sugerida</p>
@@ -136,6 +145,9 @@
             tipDot: document.getElementById('tm-dr-tip-dot'),
             offset: document.getElementById('tm-dr-offset'),
             offsetLabel: document.getElementById('tm-dr-offset-label'),
+            calReal: document.getElementById('tm-dr-cal-real'),
+            calApply: document.getElementById('tm-dr-cal-apply'),
+            calMsg: document.getElementById('tm-dr-cal-msg'),
             result: document.getElementById('tm-dr-result'),
             meta: document.getElementById('tm-dr-meta'),
             speeds: wrapper.querySelectorAll('.tm-dr-speed')
@@ -178,6 +190,20 @@
         el.pocket.addEventListener('change', (e) => { state.pocket = e.target.value; render(); });
         el.english.addEventListener('input', (e) => { state.english = Number(e.target.value); render(); });
         el.offset.addEventListener('input', (e) => { state.tableOffset = Number(e.target.value); render(); });
+        if (el.calApply) {
+            el.calApply.addEventListener('click', () => {
+                const real = parseFloat(el.calReal.value);
+                if (isNaN(real)) return;
+                // Teórico = 20. Si cayó en 22 (+2 largo/lento), compensación = +2; si cayó en 18 (-2 corto/rápido), -2.
+                const delta = Math.max(-5, Math.min(5, Math.round((real - 20) * 2) / 2));
+                state.tableOffset = delta;
+                el.calMsg.classList.remove('hidden');
+                el.calMsg.textContent = delta === 0
+                    ? '✓ Mesa neutra (factor 0.0). Usa las fórmulas directas.'
+                    : `✓ Factor mesa guardado: ${delta > 0 ? '+' : ''}${delta} (${delta > 0 ? 'mesa larga: compensa +' + delta : 'mesa corta: compensa ' + delta} en tu ataque).`;
+                render();
+            });
+        }
         el.speeds.forEach((btn) => {
             btn.addEventListener('click', () => { state.speed = btn.dataset.speed; render(); });
         });
@@ -311,16 +337,26 @@
                                 <p id="tm-dq-memory" class="text-[11px] text-amber-300 font-semibold pt-1 border-t border-slate-700/80"></p>
                             </div>
 
-                            <!-- Mini-Reto de Cálculo Mental en 10 segundos -->
+                            <!-- Mini-Reto de Cálculo Mental + Contrarreloj 10 Flashcards -->
                             <div class="bg-indigo-950/50 rounded-xl p-2.5 border border-indigo-500/40 space-y-2">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-[10px] font-bold uppercase text-indigo-300">⏱️ Práctica Mental (10 seg)</span>
-                                    <div class="flex items-center gap-2">
+                                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                    <span class="text-[10px] font-bold uppercase text-indigo-300">⏱️ Flashcards Contrarreloj <span id="tm-dq-best" class="text-emerald-300 font-normal"></span></span>
+                                    <div class="flex items-center gap-1.5">
+                                        <select id="tm-dq-secs" class="bg-slate-900 text-amber-300 border border-slate-600 rounded px-1.5 py-0.5 text-[10px] font-bold">
+                                            <option value="5">5s</option>
+                                            <option value="8">8s</option>
+                                            <option value="10" selected>10s</option>
+                                        </select>
                                         <span id="tm-dq-timer" class="text-[11px] font-mono font-black text-amber-300 hidden">10s</span>
-                                        <button id="tm-dq-quiz-btn" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px]">🎲 Nuevo Reto 10s</button>
+                                        <button id="tm-dq-quiz-btn" type="button" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-[10px]">🎲 1 Tiro</button>
+                                        <button id="tm-dq-rush-btn" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[10px]">🏆 Reto 10 Tiros</button>
                                     </div>
                                 </div>
                                 <div id="tm-dq-quiz-box" class="hidden space-y-1.5">
+                                    <div class="flex items-center justify-between text-[10px] text-slate-300">
+                                        <span id="tm-dq-rush-prog" class="font-bold text-cyan-300"></span>
+                                        <span id="tm-dq-rush-score" class="font-bold text-emerald-300"></span>
+                                    </div>
                                     <p id="tm-dq-quiz-q" class="font-bold text-white text-xs"></p>
                                     <div class="flex gap-1.5">
                                         <input id="tm-dq-quiz-in" type="number" step="0.5" placeholder="Tu respuesta..." class="flex-1 bg-slate-900 text-white px-2.5 py-1.5 rounded-lg border border-slate-600 text-xs font-bold focus:border-emerald-400 focus:outline-none">
@@ -348,13 +384,38 @@
             ataque: document.getElementById('tm-dq-ataque'),
             memory: document.getElementById('tm-dq-memory'),
             timer: document.getElementById('tm-dq-timer'),
+            secsSel: document.getElementById('tm-dq-secs'),
+            bestLbl: document.getElementById('tm-dq-best'),
             quizBtn: document.getElementById('tm-dq-quiz-btn'),
+            rushBtn: document.getElementById('tm-dq-rush-btn'),
+            rushProg: document.getElementById('tm-dq-rush-prog'),
+            rushScore: document.getElementById('tm-dq-rush-score'),
             quizBox: document.getElementById('tm-dq-quiz-box'),
             quizQ: document.getElementById('tm-dq-quiz-q'),
             quizIn: document.getElementById('tm-dq-quiz-in'),
             quizCheck: document.getElementById('tm-dq-quiz-check'),
             quizFb: document.getElementById('tm-dq-quiz-fb')
         };
+
+        const FLASH_KEY = 'tiroMaestro_diamantes_flashcards';
+        let rushMode = false;
+        let rushIndex = 0;
+        let rushHits = 0;
+        let rushTotalMs = 0;
+        let qStartedAt = 0;
+        const RUSH_TOTAL = 10;
+
+        function loadFlashBest() {
+            try { return JSON.parse(localStorage.getItem(FLASH_KEY)) || { bestScore: 0, bestAvgSec: 0, sessions: 0 }; }
+            catch (e) { return { bestScore: 0, bestAvgSec: 0, sessions: 0 }; }
+        }
+        function renderFlashBest() {
+            const b = loadFlashBest();
+            if (qEl.bestLbl) {
+                qEl.bestLbl.textContent = b.sessions > 0 ? `(Récord: ${b.bestScore}/10 • ${b.bestAvgSec}s/tiro)` : '';
+            }
+        }
+        renderFlashBest();
 
         function stopQuizTimer() {
             if (quizTimer) { clearInterval(quizTimer); quizTimer = null; }
@@ -385,17 +446,24 @@
             `;
         }
 
-        function startQuiz() {
+        function launchQuestion() {
             stopQuizTimer();
-            const g = QUICK_GUIDES[activeTab];
+            const keys = Object.keys(QUICK_GUIDES);
+            const useTab = rushMode ? keys[Math.floor(Math.random() * keys.length)] : activeTab;
+            const g = QUICK_GUIDES[useTab];
             quiz = g.genQuiz();
-            quizLeft = 10;
+            const maxSecs = Number(qEl.secsSel ? qEl.secsSel.value : 10) || 10;
+            quizLeft = maxSecs;
+            qStartedAt = performance.now();
+
             qEl.quizBox.classList.remove('hidden');
+            qEl.rushProg.textContent = rushMode ? `⚡ Flashcard ${rushIndex + 1}/${RUSH_TOTAL} • ${g.name}` : `Práctica rápida • ${g.name}`;
+            qEl.rushScore.textContent = rushMode ? `Aciertos: ${rushHits}/${rushIndex}` : '';
             qEl.quizQ.textContent = quiz.q;
             qEl.quizIn.value = '';
             qEl.quizFb.textContent = '';
             qEl.timer.classList.remove('hidden');
-            qEl.timer.textContent = '10s';
+            qEl.timer.textContent = `${quizLeft}s`;
             qEl.quizIn.focus();
 
             quizTimer = setInterval(() => {
@@ -403,10 +471,52 @@
                 qEl.timer.textContent = `${quizLeft}s`;
                 if (quizLeft <= 0) {
                     stopQuizTimer();
+                    rushTotalMs += maxSecs * 1000;
                     qEl.quizFb.className = 'text-[11px] font-bold text-amber-300';
-                    qEl.quizFb.textContent = `⏱️ Tiempo: la respuesta era ${quiz.ans} (${quiz.hint})`;
+                    qEl.quizFb.textContent = `⏱️ Tiempo: era ${quiz.ans} (${quiz.hint})`;
+                    if (rushMode) advanceRush();
                 }
             }, 1000);
+        }
+
+        function advanceRush() {
+            rushIndex += 1;
+            if (rushIndex >= RUSH_TOTAL) {
+                rushMode = false;
+                const avgSec = Number((rushTotalMs / RUSH_TOTAL / 1000).toFixed(1));
+                const prev = loadFlashBest();
+                const updated = {
+                    bestScore: Math.max(prev.bestScore || 0, rushHits),
+                    bestAvgSec: (rushHits >= (prev.bestScore || 0)) ? avgSec : (prev.bestAvgSec || avgSec),
+                    sessions: (prev.sessions || 0) + 1,
+                    lastScore: rushHits,
+                    lastAvgSec: avgSec,
+                    date: new Date().toLocaleDateString()
+                };
+                try { localStorage.setItem(FLASH_KEY, JSON.stringify(updated)); } catch (e) {}
+                renderFlashBest();
+                qEl.rushScore.textContent = `Final: ${rushHits}/${RUSH_TOTAL}`;
+                qEl.quizFb.className = 'text-xs font-black text-emerald-300';
+                qEl.quizFb.textContent = `🏆 ¡Reto completado! ${rushHits}/${RUSH_TOTAL} aciertos • Velocidad media: ${avgSec}s/tiro.`;
+            } else {
+                setTimeout(launchQuestion, 900);
+            }
+        }
+
+        function startQuiz() {
+            rushMode = false;
+            rushIndex = 0;
+            rushHits = 0;
+            rushTotalMs = 0;
+            launchQuestion();
+        }
+
+        function startRush() {
+            rushMode = true;
+            rushIndex = 0;
+            rushHits = 0;
+            rushTotalMs = 0;
+            launchQuestion();
         }
 
         function checkQuiz() {
@@ -414,15 +524,23 @@
             const val = parseFloat(qEl.quizIn.value);
             if (isNaN(val)) return;
             stopQuizTimer();
+            const elapsedMs = Math.max(300, performance.now() - qStartedAt);
+            const elapsedSec = (elapsedMs / 1000).toFixed(1);
             const ok = Math.abs(val - quiz.ans) < 0.05;
+            if (rushMode) {
+                rushTotalMs += elapsedMs;
+                if (ok) rushHits += 1;
+            }
             qEl.quizFb.className = ok ? 'text-[11px] font-bold text-emerald-400' : 'text-[11px] font-bold text-rose-400';
             qEl.quizFb.textContent = ok
-                ? `✅ ¡Exacto en ${10 - quizLeft}s! ${quiz.hint}`
+                ? `✅ ¡Exacto en ${elapsedSec}s! ${quiz.hint}`
                 : `❌ Era ${quiz.ans}. Regla rápida: ${quiz.hint}`;
+            if (rushMode) advanceRush();
         }
 
         qEl.toggle.addEventListener('click', () => { open = !open; renderGuide(activeTab); });
         qEl.quizBtn.addEventListener('click', startQuiz);
+        if (qEl.rushBtn) qEl.rushBtn.addEventListener('click', startRush);
         qEl.quizCheck.addEventListener('click', checkQuiz);
         qEl.quizIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') checkQuiz(); });
 

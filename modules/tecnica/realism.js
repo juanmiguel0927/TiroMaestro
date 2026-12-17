@@ -21,6 +21,7 @@
         visionSamples: [],
         visionHistory: [],     // Hasta 8 evaluaciones con miniatura para Antes vs. Después
         drillBestReps: 0,
+        voiceEnabled: true,
         open: false
     };
 
@@ -175,6 +176,29 @@
         const AUTO_SERIES_TARGET = 3;
         let autoSeries = [];
         let autoCooldownUntil = 0;
+
+        // Guía por Voz en Español (TTS) para trabajar a Distancia Larga (1.5–2.0 m)
+        let lastSpokenText = '';
+        let lastSpokenAt = 0;
+        function speakVoice(text, force = false) {
+            if (!state.voiceEnabled || !text || typeof window.speechSynthesis === 'undefined') return;
+            const now = performance.now();
+            const clean = String(text).replace(/[^\w\sáéíóúñÁÉÍÓÚÑ.,%+-]/g, '').trim();
+            if (!clean) return;
+            if (!force) {
+                if (clean === lastSpokenText && now - lastSpokenAt < 4500) return;
+                if (now - lastSpokenAt < 2200) return;
+            }
+            lastSpokenText = clean;
+            lastSpokenAt = now;
+            try {
+                if (force) window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(clean);
+                u.lang = 'es-ES';
+                u.rate = 1.05;
+                window.speechSynthesis.speak(u);
+            } catch (e) {}
+        }
 
         // Estado del Entrenador de Bajada (Memoria Muscular + Detector Head Lift)
         let drillReps = 0;
@@ -335,6 +359,9 @@
                                 <button id="tm-vc-mirror-btn" type="button" class="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] font-bold" title="Espejo horizontal">🪞</button>
                                 <label id="tm-vc-autocap-wrap" class="flex items-center gap-1 text-[10px] bg-slate-900 px-2 py-1.5 rounded-lg border border-slate-600 cursor-pointer">
                                     <input id="tm-vc-autocap-chk" type="checkbox" checked class="accent-emerald-400"> Auto-Foto
+                                </label>
+                                <label class="flex items-center gap-1 text-[10px] bg-slate-900 px-2 py-1.5 rounded-lg border border-slate-600 cursor-pointer" title="Guía por voz en español para distancia larga">
+                                    <input id="tm-vc-voice-chk" type="checkbox" checked class="accent-cyan-400"> 🔊 Voz
                                 </label>
                             </div>
                             <div class="grid grid-cols-2 gap-2 text-[10px] text-slate-300">
@@ -519,6 +546,7 @@
             flipBtn: document.getElementById('tm-vc-flip-btn'),
             mirrorBtn: document.getElementById('tm-vc-mirror-btn'),
             autoCapChk: document.getElementById('tm-vc-autocap-chk'),
+            voiceChk: document.getElementById('tm-vc-voice-chk'),
             autoCapWrap: document.getElementById('tm-vc-autocap-wrap'),
             zoomInput: document.getElementById('tm-vc-zoom'),
             zoomVal: document.getElementById('tm-vc-zoom-val'),
@@ -568,6 +596,7 @@
             blinkAutoActive = false;
             blinkHold = 0;
             tone(1046, 0.14);
+            speakVoice(`Resultado: ${eyeName.toLowerCase()} dominante.`, true);
             renderBlinkWizard();
             render();
             if (measurePoints.length === 5) redrawMeasurement();
@@ -1027,11 +1056,13 @@
                 } else if (tooClose) {
                     blinkHold = 0;
                     stepMsg = '↔️ Aléjate a 1.5–2.0 m (de cerca siempre da Central)';
+                    speakVoice('Aléjate a un metro y medio de la cámara.');
                 } else if (blinkStep === 1) {
                     stepOk = !userLeftClosed && !userRightClosed;
                     stepMsg = stepOk
                         ? `👁️ Ambos ojos abiertos detectados (${Math.round((blinkHold / 10) * 100)}%)`
                         : '👁️ Abre AMBOS ojos mirando el punto rojo';
+                    if (blinkHold === 0) speakVoice('Mira el punto rojo con ambos ojos abiertos.');
                     if (stepOk) {
                         blinkHold += 1;
                         if (blinkHold >= 10) {
@@ -1039,6 +1070,7 @@
                             blinkHold = 0;
                             blinkStep = 2;
                             tone(740, 0.09);
+                            speakVoice('Bien. Ahora cierra solo tu ojo izquierdo.', true);
                             renderBlinkWizard();
                         }
                     } else {
@@ -1056,6 +1088,7 @@
                             blinkHold = 0;
                             blinkStep = 3;
                             tone(880, 0.09);
+                            speakVoice('Perfecto. Abre ambos y cierra solo tu ojo derecho.', true);
                             renderBlinkWizard();
                         }
                     } else {
@@ -1151,6 +1184,7 @@
                             drillHoldFrames = 0;
                             drillBaselineY = midYNow;
                             tone(190, 0.22);
+                            speakVoice('Cuidado, levantaste la cabeza.', true);
                         } else {
                             drillHoldFrames = Math.min(10, drillHoldFrames + 1);
                             if (drillHoldFrames >= 10) {
@@ -1161,6 +1195,7 @@
                                     saveState(state);
                                 }
                                 tone(1046, 0.14);
+                                speakVoice(`Clavado, repetición ${drillReps}.`, true);
                                 el.drillReps.textContent = `${drillReps} reps`;
                                 el.drillBest.textContent = `Récord: ${state.drillBestReps} • Head Lift: ${headLiftCount}`;
                             }
@@ -1235,23 +1270,31 @@
             const allAligned = headOk && heightOk && distOk && phoneOk && axisAligned;
 
             let guideMsg = '';
+            let voiceHint = '';
             if (!phoneOk) {
                 guideMsg = `⚖️ Endereza el celular (${phoneRoll > 0 ? '+' : ''}${phoneRoll}° • máx ±3°)`;
+                voiceHint = 'Endereza el celular.';
             } else if (!distOk) {
                 guideMsg = ipdNorm < 0.045
                     ? '🔍 Muy lejos: acércate un poco o sube el Zoom (1.5x–2x)'
                     : '↔️ Muy cerca: aléjate a 1.2–2.0 m (de cerca siempre da Central)';
+                voiceHint = ipdNorm < 0.045 ? 'Acércate un poco.' : 'Aléjate a un metro y medio.';
             } else if (!heightOk) {
                 guideMsg = midYNorm < 0.38 ? '⬇️ Baja tus ojos al punto rojo' : '⬆️ Sube tus ojos al punto rojo';
+                voiceHint = midYNorm < 0.38 ? 'Baja los ojos al punto rojo.' : 'Sube los ojos al punto rojo.';
             } else if (!headOk) {
                 guideMsg = `⚖️ Nivela tu cabeza (${tiltDeg}° • máx ±2.5°)`;
+                voiceHint = 'Nivela tu cabeza.';
             } else if (!axisAligned) {
                 guideMsg = offsetPct < minValidPct
                     ? '⬅️ Desplaza tu cabeza a la IZQUIERDA hacia el eje'
                     : '➡️ Desplaza tu cabeza a la DERECHA hacia el eje';
+                voiceHint = offsetPct < minValidPct ? 'Mueve la cabeza a la izquierda.' : 'Mueve la cabeza a la derecha.';
             } else if (!isSteady) {
                 guideMsg = '🛑 Quédate completamente quieto para confirmar el 100%';
+                voiceHint = 'Quédate quieto.';
             }
+            if (voiceHint) speakVoice(voiceHint);
 
             // Validación estricta: si falla CUALQUIER criterio o te mueves, reinicia a 0%
             let dispersionOk = false;
@@ -1413,6 +1456,11 @@
                 points: pts
             });
             autoCooldownUntil = performance.now() + 2600;
+            if (autoSeries.length >= AUTO_SERIES_TARGET) {
+                speakVoice('Serie completa de tres fotos. Centro de visión identificado.', true);
+            } else {
+                speakVoice(`Foto ${autoSeries.length} de ${AUTO_SERIES_TARGET} tomada. Re alinéate.`, true);
+            }
             renderSeriesOverlay();
         }
 
@@ -1617,6 +1665,11 @@
                 ctx.restore();
 
                 const diag = classifyVision(offsetPct, offsetMm, state.dominantEye);
+                // Si estaba en Auto y ya se identificó el ojo dominante, marcarlo inmediatamente en la sección de referencia
+                if (state.dominantEye === 'auto' && diag.eyeKey) {
+                    state.dominantEye = diag.eyeKey;
+                    render();
+                }
                 const headOk = Math.abs(tiltDeg) <= 4;
                 const cueOk = Math.abs(cueAngleDeg) <= 4;
                 const elbowOk = Math.abs(elbowMm) <= 18;
@@ -1783,15 +1836,27 @@
             el.arrow.textContent = state.open ? '▼' : '▲';
             el.rBack.value = state.backswingMs; el.rCue.value = state.pauseCueMs;
             el.rSet.value = state.setPauseMs; el.rFol.value = state.followMs;
+            if (el.voiceChk) el.voiceChk.checked = !!state.voiceEnabled;
             el.vBack.textContent = state.backswingMs; el.vCue.textContent = state.pauseCueMs;
             el.vSet.textContent = state.setPauseMs; el.vFol.textContent = state.followMs;
             el.eyeGuide.textContent = EYE_GUIDES[state.dominantEye];
+            const baseEyeLabels = { auto: '🤖 Auto', left: 'Izquierdo', center: 'Central', right: 'Derecho' };
             el.eyeBtns.forEach((b) => {
-                const active = b.dataset.eye === state.dominantEye;
+                const key = b.dataset.eye;
+                const active = key === state.dominantEye;
+                b.textContent = active ? `✓ ${baseEyeLabels[key] || key}` : (baseEyeLabels[key] || key);
                 if (active) {
-                    b.className = 'tm-tr-eye py-1.5 rounded-lg bg-emerald-400 text-slate-950 border-2 border-emerald-200 font-black text-[10px] sm:text-[11px] shadow-[0_0_16px_rgba(52,211,153,0.9)] ring-2 ring-emerald-300/70 transition-all';
+                    b.className = 'tm-tr-eye py-1.5 rounded-lg bg-emerald-400 text-slate-950 border-2 border-emerald-200 font-black text-[10px] sm:text-[11px] ring-2 ring-emerald-300/70 transition-all';
+                    b.style.backgroundColor = '#34d399';
+                    b.style.color = '#020617';
+                    b.style.borderColor = '#a7f3d0';
+                    b.style.boxShadow = '0 0 16px rgba(52,211,153,0.95)';
                 } else {
                     b.className = 'tm-tr-eye py-1.5 rounded-lg bg-slate-800 text-slate-200 border border-slate-600 hover:bg-slate-700 font-bold text-[10px] sm:text-[11px] transition-all';
+                    b.style.backgroundColor = '';
+                    b.style.color = '';
+                    b.style.borderColor = '';
+                    b.style.boxShadow = '';
                 }
             });
 
@@ -1821,6 +1886,14 @@
         el.modeDrill.addEventListener('click', () => setMode('drill'));
         el.modeManual.addEventListener('click', () => setMode('manual'));
         el.autoCapChk.addEventListener('change', (e) => { autoCaptureEnabled = e.target.checked; stableFrames = 0; });
+        if (el.voiceChk) {
+            el.voiceChk.addEventListener('change', (e) => {
+                state.voiceEnabled = e.target.checked;
+                saveState(state);
+                if (state.voiceEnabled) speakVoice('Guía por voz activada.', true);
+                else if (typeof window.speechSynthesis !== 'undefined') window.speechSynthesis.cancel();
+            });
+        }
 
         el.blinkBtn.addEventListener('click', () => {
             if (blinkStep === 0) {

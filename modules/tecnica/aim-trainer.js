@@ -128,11 +128,18 @@
                 <!-- Controles principales de cámara y duración -->
                 <div class="flex flex-wrap gap-1.5 items-center">
                     <button id="tm-st-cam-btn" type="button" class="flex-1 min-w-[120px] py-1.5 px-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 font-bold text-[11px]">📷 Activar Cámara</button>
+                    <select id="tm-st-angle" class="py-1.5 px-2 rounded-lg bg-slate-900 text-cyan-300 border border-slate-600 text-[11px] font-bold" title="Ángulo de cámara">
+                        <option value="front">📐 Frontal (Paralaje)</option>
+                        <option value="side">💪 Lateral (Péndulo)</option>
+                    </select>
                     <select id="tm-st-duration" class="py-1.5 px-2 rounded-lg bg-slate-900 text-white border border-slate-600 text-[11px] font-bold" title="Duración de grabación">
                         <option value="10">10 seg</option>
                         <option value="12">12 seg</option>
                         <option value="15">15 seg</option>
                     </select>
+                    <label class="flex items-center gap-1 py-1.5 px-2 rounded-lg bg-slate-900 border border-slate-600 text-[10px] font-bold text-cyan-200 cursor-pointer" title="Guía y órdenes por voz en tiempo real">
+                        <input id="tm-st-voice" type="checkbox" checked class="accent-cyan-400"> 🔊 Voz
+                    </label>
                 </div>
 
                 <!-- Barra de cámara activa (Trasera/Frontal + Selector + Full Cámara + Grabar) -->
@@ -338,7 +345,161 @@
             el.recBadge.classList.add('hidden');
         }
 
+        let camAngle = 'front';
+        let voiceEnabled = true;
+        let lastSpokenAim = '';
+        let lastSpokenAimAt = 0;
+        let sideTelemetry = [];
+        let sideSmoothElbowY = null;
+        let sideSmoothAngle = 0;
+        let sideReadyFrames = 0;
+        let sideReadyAnnounced = false;
+        let sideBaseElbowY = null;
+        let sideDropAlertFrames = 0;
+
+        const angleSel = document.getElementById('tm-st-angle');
+        const voiceChk = document.getElementById('tm-st-voice');
+        if (angleSel) {
+            angleSel.addEventListener('change', (e) => {
+                camAngle = e.target.value;
+                sideSmoothElbowY = null;
+                sideReadyFrames = 0;
+                sideReadyAnnounced = false;
+                sideBaseElbowY = null;
+                if (camAngle === 'side') {
+                    speakAim('Vista lateral activada. Ubica tu codo en la línea amarilla y el taco horizontal en la línea verde.', true);
+                }
+            });
+        }
+        if (voiceChk) {
+            voiceChk.addEventListener('change', (e) => {
+                voiceEnabled = e.target.checked;
+                if (!voiceEnabled && typeof window.speechSynthesis !== 'undefined') window.speechSynthesis.cancel();
+            });
+        }
+
+        function speakAim(text, force = false) {
+            if (!voiceEnabled || !text || typeof window.speechSynthesis === 'undefined') return;
+            const now = performance.now();
+            if (!force) {
+                if (text === lastSpokenAim && now - lastSpokenAimAt < 4500) return;
+                if (now - lastSpokenAimAt < 2300) return;
+            }
+            lastSpokenAim = text;
+            lastSpokenAimAt = now;
+            try {
+                if (force) window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'es-ES';
+                u.rate = 1.05;
+                window.speechSynthesis.speak(u);
+            } catch (e) {}
+        }
+
+        // Detector en tiempo real de nivel de codo y taco horizontal por gradientes verticales
+        function analyzeSideFrame(ctx, w, h) {
+            const img = ctx.getImageData(0, 0, w, h).data;
+            const luma = (x, y) => {
+                const i = (y * w + x) * 4;
+                return img[i] * 0.299 + img[i + 1] * 0.587 + img[i + 2] * 0.114;
+            };
+            const bandCentroidY = (x0, x1, y0, y1) => {
+                let sumW = 0, sumY = 0;
+                for (let y = y0; y < y1; y += 2) {
+                    for (let x = x0; x < x1; x += 3) {
+                        const g = Math.abs(luma(x, Math.min(h - 1, y + 1)) - luma(x, Math.max(0, y - 1)));
+                        if (g > 18) {
+                            sumW += g;
+                            sumY += y * g;
+                        }
+                    }
+                }
+                return sumW > 120 ? (sumY / sumW) / h : null;
+            };
+
+            const elbowY = bandCentroidY(Math.round(w * 0.42), Math.round(w * 0.64), Math.round(h * 0.18), Math.round(h * 0.52));
+            const cueLY = bandCentroidY(Math.round(w * 0.16), Math.round(w * 0.38), Math.round(h * 0.54), Math.round(h * 0.84));
+            const cueRY = bandCentroidY(Math.round(w * 0.52), Math.round(w * 0.76), Math.round(h * 0.54), Math.round(h * 0.84));
+            if (elbowY === null || cueLY === null || cueRY === null) return null;
+
+            const dxPx = (0.64 - 0.27) * w;
+            const dyPx = (cueRY - cueLY) * h;
+            const cueAngleDeg = Number(((Math.atan2(dyPx, dxPx) * 180) / Math.PI).toFixed(1));
+            return { elbowY, cueLY, cueRY, cueAngleDeg };
+        }
+
         function evaluateTelemetry() {
+            if (camAngle === 'side') {
+                if (sideTelemetry.length < 4) {
+                    el.evalGrid.innerHTML = '<div class="col-span-2 text-amber-300">No se detectó suficiente movimiento lateral. Graba de perfil con buena iluminación sobre tu brazo y taco.</div>';
+                    el.evalSummary.textContent = 'Coloca la cámara de perfil a 1.5–2 m viendo tu codo, antebrazo y taco completos.';
+                    return;
+                }
+                const firstN = Math.max(2, Math.floor(sideTelemetry.length * 0.25));
+                const baseElbow = sideTelemetry.slice(0, firstN).reduce((a, f) => a + f.elbowY, 0) / firstN;
+                const maxElbowY = Math.max(...sideTelemetry.map((f) => f.elbowY));
+                const dropPct = Number((Math.max(0, maxElbowY - baseElbow) * 100).toFixed(1));
+                const hasElbowDrop = dropPct > 4.2;
+
+                const avgAngle = Number((sideTelemetry.reduce((a, f) => a + f.cueAngleDeg, 0) / sideTelemetry.length).toFixed(1));
+                const absAvgAngle = Math.abs(avgAngle);
+                const cueLevelOk = absAvgAngle <= 4.5;
+
+                const elbowHeightErrPct = Number((Math.abs(baseElbow - 0.36) * 100).toFixed(1));
+                const elbowPosOk = elbowHeightErrPct <= 6.5;
+
+                const alignedFrames = sideTelemetry.filter((f) => f.aligned).length;
+                const alignedPct = Math.round((alignedFrames / sideTelemetry.length) * 100);
+
+                let score = 100;
+                if (hasElbowDrop) score -= Math.min(35, Math.round((dropPct - 4) * 5));
+                if (!cueLevelOk) score -= Math.min(25, Math.round((absAvgAngle - 4) * 4));
+                if (!elbowPosOk) score -= Math.min(15, Math.round((elbowHeightErrPct - 6) * 2));
+                if (alignedPct < 55) score -= Math.round((55 - alignedPct) * 0.35);
+                score = Math.max(20, Math.min(100, score));
+
+                el.evalGrid.innerHTML = `
+                    <div class="bg-slate-900 rounded-lg p-1.5 border border-yellow-500/40">
+                        <span class="text-slate-400 block">Estabilidad Codo</span>
+                        <strong class="${hasElbowDrop ? 'text-red-400' : 'text-emerald-400'}">${hasElbowDrop ? `❌ Cayó ${dropPct}%` : `✅ Firme (${dropPct}%)`}</strong>
+                    </div>
+                    <div class="bg-slate-900 rounded-lg p-1.5 border border-emerald-500/40">
+                        <span class="text-slate-400 block">Nivel del Taco</span>
+                        <strong class="${cueLevelOk ? 'text-emerald-400' : 'text-amber-400'}">${avgAngle > 0 ? '+' : ''}${avgAngle}° ${cueLevelOk ? '✅ Horizontal' : '⚠️ Inclinado'}</strong>
+                    </div>
+                    <div class="bg-slate-900 rounded-lg p-1.5 border border-cyan-500/40">
+                        <span class="text-slate-400 block">Tiempo en Punto Ideal</span>
+                        <strong class="${alignedPct >= 55 ? 'text-cyan-300' : 'text-amber-300'}">${alignedPct}% alineado</strong>
+                    </div>
+                    <div class="bg-slate-900 rounded-lg p-1.5 border border-purple-500/40">
+                        <span class="text-slate-400 block">Nota Técnica Lateral</span>
+                        <strong class="${score >= 85 ? 'text-emerald-400' : (score >= 65 ? 'text-amber-300' : 'text-red-400')}">${score} / 100 pts</strong>
+                    </div>
+                `;
+
+                const recs = [];
+                if (hasElbowDrop) {
+                    recs.push(`🔧 Calibra tu codo: bajó ${dropPct}% antes del impacto (Elbow Drop). Mantén el brazo superior quieto y haz un backswing más corto y suave.`);
+                }
+                if (!cueLevelOk) {
+                    recs.push(avgAngle < 0
+                        ? `🔧 Calibra el taco: culata alta (${avgAngle}°). Baja tu postura 2–3 cm o alarga tu puente a 22–25 cm para dejar el taco paralelo al paño.`
+                        : `🔧 Calibra el taco: puente alto (+${avgAngle}°). Baja ligeramente la mano del puente para nivelar el taco horizontal.`);
+                }
+                if (!elbowPosOk) {
+                    recs.push(baseElbow > 0.36
+                        ? '🔧 Altura de codo baja: súbelo hasta la línea amarilla para lograr péndulo limpio a 90°.'
+                        : '🔧 Altura de codo alta: relaja el hombro y baja el codo hacia la línea amarilla.');
+                }
+                if (recs.length === 0) {
+                    recs.push('✅ ¡Técnica lateral excelente! Codo firme sin caída y taco horizontal en plano. Mantén esa pausa antes de acelerar.');
+                }
+
+                el.evalSummary.textContent = recs.join(' ');
+                speakAim(score >= 85 ? `Evaluación lista. ${score} puntos. Técnica lateral excelente.` : `Evaluación lista. ${score} puntos. ${hasElbowDrop ? 'Corrige la caída de codo.' : 'Nivela el taco horizontal.'}`, true);
+                render();
+                return;
+            }
             if (telemetry.length < 5) {
                 lastShotEval = null;
                 el.evalGrid.innerHTML = '<div class="col-span-2 text-amber-300">No se detectó el rostro con suficiente claridad en el video. Asegura buena luz frontal.</div>';
@@ -438,6 +599,10 @@
 
             isRecording = true;
             telemetry = [];
+            sideTelemetry = [];
+            sideReadyFrames = 0;
+            sideReadyAnnounced = false;
+            sideBaseElbowY = null;
             recordedChunks = [];
             recStartTime = performance.now();
             el.recBadge.classList.remove('hidden');
@@ -533,6 +698,152 @@
             const ctx = c.getContext('2d');
             const W = c.width, H = c.height;
             ctx.clearRect(0, 0, W, H);
+
+            if (camAngle === 'side') {
+                // Guías biomecánicas + Evaluación en Tiempo Real de Codo y Taco Horizontal
+                const elbowY = H * 0.36;
+                const cueY = H * 0.68;
+                const plumbX = W * 0.52;
+
+                const sDet = analyzeSideFrame(analysisCtx, analysisCanvas.width, analysisCanvas.height);
+                let liveMsg = 'Ubícate de perfil: codo en línea amarilla y taco en línea verde';
+                let allSideOk = false;
+
+                if (sDet) {
+                    if (sideSmoothElbowY === null) {
+                        sideSmoothElbowY = sDet.elbowY;
+                        sideSmoothAngle = sDet.cueAngleDeg;
+                    } else {
+                        const elbowMove = Math.abs(sDet.elbowY - sideSmoothElbowY);
+                        sideSmoothElbowY += (sDet.elbowY - sideSmoothElbowY) * 0.35;
+                        sideSmoothAngle += (sDet.cueAngleDeg - sideSmoothAngle) * 0.35;
+
+                        const elbowOk = Math.abs(sideSmoothElbowY - 0.36) <= 0.065;
+                        const cueOk = Math.abs(sideSmoothAngle) <= 4.5;
+                        const steadyOk = elbowMove < 0.018;
+                        allSideOk = elbowOk && cueOk && steadyOk;
+
+                        // Detectar caída súbita de codo (Elbow Drop) respecto a la postura base
+                        if (sideBaseElbowY !== null && (sideSmoothElbowY - sideBaseElbowY) > 0.055) {
+                            sideDropAlertFrames = 12;
+                            sideBaseElbowY = sideSmoothElbowY;
+                            beep(200, 0.2);
+                            speakAim('Atención, bajaste el codo antes del impacto.', true);
+                        }
+
+                        if (!elbowOk) {
+                            sideReadyFrames = 0;
+                            sideReadyAnnounced = false;
+                            liveMsg = sideSmoothElbowY > 0.36
+                                ? '⬆️ Sube el codo hacia la línea amarilla'
+                                : '⬇️ Baja ligeramente el codo a la línea amarilla';
+                            speakAim(sideSmoothElbowY > 0.36 ? 'Sube un poco el codo.' : 'Baja un poco el codo.');
+                        } else if (!cueOk) {
+                            sideReadyFrames = 0;
+                            sideReadyAnnounced = false;
+                            liveMsg = sideSmoothAngle < 0
+                                ? `📐 Baja la culata (${sideSmoothAngle.toFixed(1)}°) para nivelar el taco`
+                                : `📐 Baja el puente (+${sideSmoothAngle.toFixed(1)}°) para nivelar el taco`;
+                            speakAim(sideSmoothAngle < 0 ? 'Baja la culata para nivelar el taco horizontal.' : 'Nivela el taco horizontal.');
+                        } else if (!steadyOk) {
+                            sideReadyFrames = Math.max(0, sideReadyFrames - 1);
+                            liveMsg = '🛑 Haz pausa y estabiliza el péndulo...';
+                        } else {
+                            if (sideReadyFrames === 0) sideBaseElbowY = sideSmoothElbowY;
+                            sideReadyFrames = Math.min(12, sideReadyFrames + 1);
+                            if (sideReadyFrames >= 10) {
+                                liveMsg = '✅ ¡PUNTO CORRECTO! Haz tu pausa 1s y ejecuta el tiro suave';
+                                if (!sideReadyAnnounced) {
+                                    sideReadyAnnounced = true;
+                                    beep(1046, 0.14);
+                                    speakAim('Punto correcto. Codo y taco nivelados. Haz tu pausa y ejecuta el tiro suave.', true);
+                                }
+                            } else {
+                                liveMsg = `🎯 Nivelando en punto ideal (${Math.round((sideReadyFrames / 10) * 100)}%)...`;
+                            }
+                        }
+
+                        if (isRecording) {
+                            sideTelemetry.push({
+                                t: performance.now() - recStartTime,
+                                elbowY: sideSmoothElbowY,
+                                cueAngleDeg: Number(sideSmoothAngle.toFixed(1)),
+                                aligned: elbowOk && cueOk
+                            });
+                        }
+                    }
+                }
+
+                // Zona de puente recomendada
+                ctx.fillStyle = 'rgba(168, 85, 247, 0.14)';
+                ctx.fillRect(W * 0.18, cueY - 22, W * 0.16, 44);
+
+                // Línea de nivel de codo (detectar Elbow Drop)
+                ctx.strokeStyle = sideDropAlertFrames > 0 ? '#ef4444' : 'rgba(250, 204, 21, 0.9)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([7, 5]);
+                ctx.beginPath(); ctx.moveTo(0, elbowY); ctx.lineTo(W, elbowY); ctx.stroke();
+
+                // Plomada 90° del antebrazo en el impacto
+                ctx.strokeStyle = 'rgba(34, 211, 238, 0.9)';
+                ctx.beginPath(); ctx.moveTo(plumbX, elbowY - 25); ctx.lineTo(plumbX, cueY + 35); ctx.stroke();
+
+                // Línea de taco paralelo al paño
+                ctx.setLineDash([]);
+                ctx.strokeStyle = allSideOk ? '#10b981' : 'rgba(52, 211, 153, 0.85)';
+                ctx.lineWidth = allSideOk ? 3.5 : 2.5;
+                ctx.beginPath(); ctx.moveTo(0, cueY); ctx.lineTo(W, cueY); ctx.stroke();
+
+                // Punto detectado en vivo del codo y línea real del taco
+                if (sDet && sideSmoothElbowY !== null) {
+                    const detElbowY = sideSmoothElbowY * H;
+                    ctx.beginPath(); ctx.arc(plumbX, detElbowY, 7, 0, Math.PI * 2);
+                    ctx.fillStyle = Math.abs(sideSmoothElbowY - 0.36) <= 0.065 ? '#10b981' : '#facc15';
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+
+                    ctx.strokeStyle = Math.abs(sideSmoothAngle) <= 4.5 ? '#34d399' : '#f97316';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(W * 0.18, sDet.cueLY * H);
+                    ctx.lineTo(W * 0.74, sDet.cueRY * H);
+                    ctx.stroke();
+                }
+
+                // Marco de estado (verde cuando está en punto correcto, rojo si cayó el codo)
+                if (sideDropAlertFrames > 0) {
+                    sideDropAlertFrames -= 1;
+                    ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, W - 6, H - 6);
+                } else if (sideReadyFrames >= 10) {
+                    ctx.strokeStyle = '#10b981'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, W - 6, H - 6);
+                }
+
+                // Banner claro de instrucción / orden en vivo
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+                ctx.fillRect(W * 0.06, H * 0.06, W * 0.88, 28);
+                ctx.fillStyle = sideDropAlertFrames > 0 ? '#fca5a5' : (sideReadyFrames >= 10 ? '#6ee7b7' : '#fde047');
+                ctx.font = 'bold 12px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(sideDropAlertFrames > 0 ? '⚠️ ¡CAÍDA DE CODO! Mantén el brazo arriba al impactar' : liveMsg, W / 2, H * 0.06 + 18);
+                ctx.textAlign = 'left';
+
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+                ctx.fillRect(8, elbowY - 20, 210, 17);
+                ctx.fillStyle = '#fde047';
+                ctx.font = 'bold 11px sans-serif';
+                ctx.fillText('Nivel Codo (NO caer antes de impactar)', 12, elbowY - 8);
+
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+                ctx.fillRect(8, cueY + 6, 230, 17);
+                ctx.fillStyle = '#6ee7b7';
+                ctx.fillText(`Taco horizontal (${sideSmoothAngle.toFixed(1)}°) • Puente 20-25 cm`, 12, cueY + 18);
+
+                if (isRecording) {
+                    const elapsed = (performance.now() - recStartTime) / 1000;
+                    el.recBadge.textContent = `● GRABANDO PÉNDULO ${elapsed.toFixed(1)}s`;
+                }
+                return;
+            }
 
             ctx.strokeStyle = 'rgba(52, 211, 153, 0.8)';
             ctx.lineWidth = 2;

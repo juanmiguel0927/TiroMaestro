@@ -159,6 +159,107 @@
         if (elements.statDiamantesSub) elements.statDiamantesSub.textContent = stats.diamantes.sub;
         if (elements.statTecnicaVal) elements.statTecnicaVal.textContent = stats.tecnica.value;
         if (elements.statTecnicaSub) elements.statTecnicaSub.textContent = stats.tecnica.sub;
+        renderWeeklyPlan(stats);
+    }
+
+    // --- Plan de Entrenamiento Semanal Automático (20 min/día según fallos reales) ---
+    function renderWeeklyPlan(stats) {
+        const focusEl = document.getElementById('weekly-plan-focus');
+        const gridEl = document.getElementById('weekly-plan-grid');
+        if (!focusEl || !gridEl) return;
+
+        let vcData = null, aimData = null, flashData = null;
+        try { vcData = JSON.parse(localStorage.getItem('tiroMaestro_tecnica_realism') || 'null'); } catch (e) {}
+        try { aimData = JSON.parse(localStorage.getItem('tiroMaestro_tecnica_aim') || 'null'); } catch (e) {}
+        try { flashData = JSON.parse(localStorage.getItem('tiroMaestro_diamantes_flashcards') || 'null'); } catch (e) {}
+
+        const hasVC = !!(vcData && vcData.visionResult);
+        const st = (aimData && aimData.straightTest) || { left: 0, center: 0, right: 0, headLifts: 0 };
+        const stTotal = (st.left || 0) + (st.center || 0) + (st.right || 0);
+        const stPct = stTotal > 0 ? Math.round((st.center / stTotal) * 100) : null;
+        const flashBest = (flashData && flashData.bestScore) || 0;
+
+        let weakness = 'precision';
+        let focusText = '🎯 Enfoque sugerido: precisión general + rutina equilibrada de 20 min.';
+        if (!hasVC) {
+            weakness = 'vision';
+            focusText = '👁️ Prioridad detectada: aún no has calibrado tu Centro de Visión a distancia larga (1.2–2.0 m).';
+        } else if (st.headLifts >= 2 || (stPct !== null && stPct < 70)) {
+            weakness = 'straight';
+            focusText = `🎥 Prioridad detectada: Tiro Recto (${stPct !== null ? stPct + '% al centro' : 'en progreso'}${st.headLifts ? `, ${st.headLifts} Head Lifts` : ''}). Enfocamos la semana en firmeza de cabeza y péndulo.`;
+        } else if (flashBest < 7) {
+            weakness = 'diamantes';
+            focusText = `💎 Prioridad detectada: velocidad mental en Diamantes (récord actual ${flashBest}/10). Enfocamos 20 min en fórmulas de 5–10s.`;
+        } else {
+            focusText = `🏆 Buen nivel base (Tiros Rectos ${stPct || 0}%, Diamantes ${flashBest}/10). Plan orientado a consistencia de torneo y Examen Pool.`;
+        }
+        focusEl.textContent = focusText;
+
+        const days = [
+            {
+                day: 'Lunes', dow: 1, mod: 'tecnica', action: 'drill',
+                title: weakness === 'vision' ? 'Calibrar Centro Visión' : 'Bajada + Centro Visión',
+                desc: '10m Bajada en cámara + 10m Cadencia Quiet Eye'
+            },
+            {
+                day: 'Martes', dow: 2, mod: 'tecnica', action: 'straight-test',
+                title: 'Tiro Recto (Cámara)',
+                desc: '10m Vista Frontal (Paralaje) + 10m Vista Lateral (Péndulo)'
+            },
+            {
+                day: 'Miércoles', dow: 3, mod: 'diamantes', action: '',
+                title: 'Diamantes 5–10s',
+                desc: '10m Reto 10 Flashcards + 10m Calibración Base 50 en mesa'
+            },
+            {
+                day: 'Jueves', dow: 4, mod: 'bandas', action: '',
+                title: 'Bola Fantasma 3D',
+                desc: '10m Fracciones de bola + 10m Zonas de Posición'
+            },
+            {
+                day: 'Viernes', dow: 5, mod: 'entrenamiento', action: '',
+                title: 'Drills de Posición',
+                desc: '20m Rutina progresiva con registro de Acierto/Fallo'
+            },
+            {
+                day: 'Sábado', dow: 6, mod: 'examen', action: '',
+                title: 'Simulacro Examen',
+                desc: '20m Evaluación oficial en pantalla completa'
+            },
+            {
+                day: 'Domingo', dow: 0, mod: weakness === 'diamantes' ? 'diamantes' : 'tecnica',
+                action: weakness === 'straight' ? 'straight-test' : '',
+                title: 'Refuerzo Punto Débil',
+                desc: '15m Práctica suave de tu prioridad + 5m revisión de progreso'
+            }
+        ];
+
+        const todayDow = new Date().getDay();
+        gridEl.innerHTML = '';
+        days.forEach((d) => {
+            const isToday = d.dow === todayDow;
+            const card = document.createElement('div');
+            card.className = `rounded-xl p-2.5 border flex flex-col justify-between gap-1.5 ${
+                isToday
+                    ? 'bg-emerald-950/80 border-emerald-400 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
+                    : 'bg-slate-900/75 border-slate-700/80'
+            }`;
+            card.innerHTML = `
+                <div>
+                    <div class="flex items-center justify-between gap-1 mb-0.5">
+                        <span class="font-black text-[11px] ${isToday ? 'text-emerald-300' : 'text-slate-300'}">${d.day}</span>
+                        ${isToday ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-black text-[9px]">HOY</span>' : '<span class="text-[9px] text-slate-400">20m</span>'}
+                    </div>
+                    <p class="font-bold text-white text-[11px] leading-tight">${d.title}</p>
+                    <p class="text-[10px] text-slate-300 leading-snug mt-0.5">${d.desc}</p>
+                </div>
+                <button type="button" class="w-full py-1 rounded-lg bg-slate-800 hover:bg-emerald-600 text-white font-bold text-[10px] transition-colors">▶ Ir al módulo</button>
+            `;
+            card.querySelector('button').addEventListener('click', () => {
+                abrirModulo(d.mod, true, d.action || '');
+            });
+            gridEl.appendChild(card);
+        });
     }
 
     // --- UI: Tarjetas y Navegación ---
@@ -464,6 +565,16 @@
                 if (introScreen.parentNode) introScreen.parentNode.removeChild(introScreen);
             }, 700);
         }, 5000);
+    }
+
+    // Toggle del Plan Semanal Automático
+    const btnTogglePlan = document.getElementById('btn-toggle-plan');
+    const weeklyPlanGrid = document.getElementById('weekly-plan-grid');
+    if (btnTogglePlan && weeklyPlanGrid) {
+        btnTogglePlan.addEventListener('click', () => {
+            const hidden = weeklyPlanGrid.classList.toggle('hidden');
+            btnTogglePlan.textContent = hidden ? '👁️ Ver Plan (7 días)' : '▲ Ocultar Plan';
+        });
     }
 
     // Inicialización
