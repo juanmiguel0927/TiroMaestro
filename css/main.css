@@ -164,6 +164,92 @@ body.tm-light-mode .tm-glass select option {
     background-color: #1e293b;
 }
 
+/* Bloqueo visual del menú principal hasta completar el ingreso en el Modal de Entrada */
+#menu-container.tm-locked {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    user-select: none !important;
+}
+
+/* En celulares (Android/iPhone), la 5ª tarjeta ocupa las 2 columnas para mantener simetría */
+@media (max-width: 639px) {
+    .tm-card-last {
+        grid-column: span 2 / span 2;
+        flex-direction: row !important;
+        text-align: left !important;
+        gap: 0.75rem;
+        justify-content: flex-start !important;
+    }
+    .tm-card-last > span {
+        margin-bottom: 0 !important;
+    }
+}
+
+/* Modales coherentes con Modo Claro y Modo Oscuro (Portal de Entrada y Rutina 5 min) */
+body.tm-light-mode .tm-themed-modal {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+body.tm-light-mode .tm-themed-modal h2.text-yellow-400 {
+    color: #b45309 !important;
+}
+body.tm-light-mode .tm-themed-modal h2.text-emerald-400,
+body.tm-light-mode .tm-themed-modal .text-emerald-300 {
+    color: #047857 !important;
+}
+body.tm-light-mode .tm-themed-modal .text-cyan-300 {
+    color: #0369a1 !important;
+}
+body.tm-light-mode .tm-themed-modal .text-slate-300,
+body.tm-light-mode .tm-themed-modal .text-slate-400 {
+    color: #475569 !important;
+}
+body.tm-light-mode .tm-themed-modal form.bg-slate-950\/80,
+body.tm-light-mode .tm-themed-modal .bg-slate-950,
+body.tm-light-mode .tm-themed-modal .bg-slate-800\/80 {
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+}
+body.tm-light-mode .tm-themed-modal input,
+body.tm-light-mode .tm-themed-modal select {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #94a3b8 !important;
+}
+body.tm-light-mode .tm-themed-modal select option {
+    background: #ffffff;
+    color: #0f172a;
+}
+body.tm-light-mode .tm-themed-modal button[class*="bg-slate-"],
+body.tm-light-mode .tm-themed-modal button[class*="bg-emerald-"],
+body.tm-light-mode .tm-themed-modal button[class*="bg-indigo-"],
+body.tm-light-mode .tm-themed-modal button[class*="bg-purple-"],
+body.tm-light-mode .tm-themed-modal button[class*="bg-sky-"],
+body.tm-light-mode .tm-themed-modal button[class*="bg-red-"] {
+    color: #ffffff !important;
+}
+
+/* Barra superior del Visor en Modo Claro */
+body.tm-light-mode #barra-superior {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-bottom-color: #cbd5e1 !important;
+}
+body.tm-light-mode #barra-superior #titulo-plataforma {
+    color: #047857 !important;
+}
+body.tm-light-mode #barra-superior button {
+    background: #e2e8f0 !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+}
+body.tm-light-mode #barra-superior button.tm-quick-btn.active {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+    border-color: #0284c7 !important;
+}
+
 /* Tarjetas de módulos */
 .tm-card {
     background: rgba(255, 255, 255, 0.96);

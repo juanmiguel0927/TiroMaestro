@@ -42,44 +42,44 @@
     <!-- ========================================== -->
     <!-- 1. MENÚ PRINCIPAL Y DASHBOARD UNIFICADO    -->
     <!-- ========================================== -->
-    <div id="menu-container" class="h-full w-full flex flex-col items-center p-2.5 sm:p-5 lg:p-6 overflow-y-auto bg-black/25 tm-safe-pad">
+    <div id="menu-container" class="tm-locked h-full w-full flex flex-col items-center p-2.5 sm:p-5 lg:p-6 overflow-y-auto bg-black/25 tm-safe-pad">
 
         <!-- Barra superior: Perfil único + Controles globales -->
-        <div class="w-full max-w-7xl tm-glass rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 mb-3 sm:mb-5 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 text-white shadow-xl">
-            <!-- Perfil de jugador -->
-            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-between sm:justify-start">
-                <div class="flex items-center gap-1.5 flex-1 sm:flex-none min-w-0">
+        <div class="w-full max-w-6xl tm-glass rounded-2xl px-3 py-2.5 sm:px-4 mb-3 sm:mb-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 text-white shadow-xl">
+            <!-- Perfil de jugador y sesión -->
+            <div class="flex items-center justify-between lg:justify-start gap-1.5 sm:gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 min-w-0">
                     <span class="text-[11px] font-bold uppercase tracking-wider opacity-75 hidden sm:inline">Jugador:</span>
-                    <span id="tm-user-badge" class="inline-flex items-center gap-1.5 bg-slate-800/95 text-white text-xs sm:text-sm font-bold rounded-lg px-3 py-1.5 border border-slate-600 truncate max-w-[190px]">👤 Invitado</span>
+                    <span id="tm-user-badge" class="inline-flex items-center gap-1.5 bg-slate-800/95 text-white text-xs sm:text-sm font-bold rounded-lg px-2.5 sm:px-3 py-1.5 border border-slate-600 truncate max-w-[150px] sm:max-w-[190px]">👤 Invitado</span>
                 </div>
                 <div class="flex items-center gap-1.5 flex-wrap">
-                    <button id="btn-logout-shell" type="button" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Cerrar sesión para cambiar o crear jugador">
-                        🚪 <span class="hidden sm:inline">Cerrar Sesión</span>
+                    <button id="btn-logout-shell" type="button" class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] sm:text-xs font-bold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Cerrar sesión para cambiar o crear jugador">
+                        🚪 <span>Salir</span><span class="hidden sm:inline"> / Cambiar</span>
                     </button>
-                    <button id="btn-reset-all-modules" type="button" class="bg-red-700 hover:bg-red-600 text-white text-xs font-bold px-2 sm:px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Reiniciar progreso de todos los módulos del jugador actual">
+                    <button id="btn-reset-all-modules" type="button" class="bg-red-700 hover:bg-red-600 text-white text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Reiniciar progreso de todos los módulos del jugador actual">
                         ↺ <span class="hidden sm:inline">Reiniciar Todo</span>
                     </button>
-                    <button id="btn-export-backup" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-2 sm:px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Exportar respaldo global (.json)">
-                        ⬇ <span class="hidden sm:inline">Respaldar</span>
+                    <button id="btn-export-backup" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-[11px] sm:text-xs font-semibold px-2 sm:px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Exportar respaldo global (.json)">
+                        ⬇ <span class="hidden md:inline">Respaldar</span>
                     </button>
-                    <button id="btn-import-backup" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-2 sm:px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Importar respaldo global (.json)">
-                        ⬆ <span class="hidden sm:inline">Restaurar</span>
+                    <button id="btn-import-backup" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-[11px] sm:text-xs font-semibold px-2 sm:px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Importar respaldo global (.json)">
+                        ⬆ <span class="hidden md:inline">Restaurar</span>
                     </button>
                     <input id="input-import-backup" type="file" accept=".json,application/json" class="hidden">
                 </div>
             </div>
 
             <!-- Controles globales: Color de paño, Tema y Audio -->
-            <div class="flex items-center justify-between md:justify-end gap-2 sm:gap-2.5 flex-wrap border-t border-white/10 pt-2 md:border-t-0 md:pt-0">
+            <div class="flex items-center justify-between lg:justify-end gap-2 sm:gap-2.5 flex-wrap border-t border-slate-400/25 pt-2 lg:border-t-0 lg:pt-0">
                 <div id="tm-cloth-picker" class="flex items-center gap-1.5" title="Color de paño"></div>
                 <div class="flex items-center gap-1.5">
-                    <button id="btn-install-pwa" type="button" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Instalar Tiro Maestro como aplicación en tu dispositivo">
-                        📲 Instalar App
+                    <button id="btn-install-pwa" type="button" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-bold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Instalar Tiro Maestro como aplicación en tu dispositivo">
+                        📲 Instalar
                     </button>
-                    <button id="btn-theme-home" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Cambiar tema oscuro / claro">
-                        🌙 Oscuro
+                    <button id="btn-theme-home" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-[11px] sm:text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Cambiar tema oscuro / claro">
+                        ☀️ Claro
                     </button>
-                    <button id="btn-audio-home" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Silenciar o activar audio global">
+                    <button id="btn-audio-home" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-[11px] sm:text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Silenciar o activar audio global">
                         🔊 Sonido
                     </button>
                 </div>
@@ -87,7 +87,7 @@
         </div>
 
         <!-- Recordatorio discreto de respaldo semanal (cada 7 días) -->
-        <div id="tm-backup-reminder" class="hidden w-full max-w-7xl mb-3 tm-glass rounded-xl px-3.5 py-2 border border-amber-500/50 flex flex-wrap items-center justify-between gap-2 text-xs shadow-md">
+        <div id="tm-backup-reminder" class="hidden w-full max-w-6xl mb-3 tm-glass rounded-xl px-3.5 py-2 border border-amber-500/50 flex flex-wrap items-center justify-between gap-2 text-xs shadow-md">
             <span class="font-semibold">💾 Han pasado más de 7 días sin respaldar tu progreso. Guarda una copia JSON para no perder tus datos.</span>
             <div class="flex items-center gap-1.5">
                 <button id="btn-reminder-backup" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">⬇ Respaldar ahora</button>
@@ -112,7 +112,7 @@
         </header>
 
         <!-- Dashboard de progreso unificado -->
-        <section id="tm-dashboard" class="w-full max-w-7xl grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-4 sm:mb-5" aria-label="Resumen de progreso">
+        <section id="tm-dashboard" class="w-full max-w-6xl grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3.5 sm:mb-5" aria-label="Resumen de progreso">
             <div class="tm-glass rounded-xl p-2.5 sm:p-3 text-white shadow-md flex items-center gap-2.5 sm:gap-3">
                 <span class="text-xl sm:text-2xl shrink-0" aria-hidden="true">📝</span>
                 <div class="min-w-0">
@@ -148,12 +148,12 @@
         </section>
 
         <!-- Cuadrícula de módulos -->
-        <main id="modules-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4 w-full max-w-7xl" aria-label="Módulos de Tiro Maestro">
+        <main id="modules-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5 lg:gap-4 w-full max-w-6xl" aria-label="Módulos de Tiro Maestro">
             <!-- Tarjetas generadas dinámicamente desde js/config.js -->
         </main>
 
         <!-- Plan de Entrenamiento Semanal Automático (20 min/día) -->
-        <section id="weekly-plan-section" class="w-full max-w-7xl mt-4 tm-glass rounded-2xl p-3 sm:p-4 text-white shadow-xl border border-emerald-500/30 space-y-2.5">
+        <section id="weekly-plan-section" class="w-full max-w-6xl mt-3.5 sm:mt-4 tm-glass rounded-2xl p-3 sm:p-4 text-white shadow-xl border border-emerald-500/30 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="text-xs sm:text-sm font-black uppercase tracking-wider text-emerald-300">📅 Plan Semanal Automático (20 min/día)</h2>
@@ -167,7 +167,7 @@
         </section>
 
         <!-- Centro de Gamificación Global (Consolidado + Filtros por Módulo) -->
-        <section id="gamification-hub-section" class="w-full max-w-7xl mt-4 tm-glass rounded-2xl p-3 sm:p-4 text-white shadow-xl border border-amber-500/35">
+        <section id="gamification-hub-section" class="w-full max-w-6xl mt-3.5 sm:mt-4 tm-glass rounded-2xl p-3 sm:p-4 text-white shadow-xl border border-amber-500/35">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                 <div>
                     <h2 class="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-300">🏆 Centro de Gamificación Global</h2>
@@ -280,8 +280,8 @@
     </div>
 
     <!-- Modal: Rutina Rápida de 5 Minutos (Puntería antes de Jugar) -->
-    <div id="modal-routine-5min" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-slate-900 text-white border border-emerald-500/50 rounded-2xl p-5 w-full max-w-md shadow-2xl space-y-4">
+    <div id="modal-routine-5min" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 tm-safe-pad">
+        <div class="tm-themed-modal bg-slate-900 text-white border border-emerald-500/50 rounded-2xl p-4 sm:p-5 w-full max-w-md shadow-2xl space-y-4 max-h-[88dvh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
                 <div>
                     <h2 class="text-base sm:text-lg font-extrabold text-emerald-400">⚡ Rutina 5 min: Puntería Infalible</h2>
@@ -326,8 +326,8 @@
     </div>
 
     <!-- Modal Único de Entrada: Seleccionar Usuario, Crear Perfil o Invitado -->
-    <div id="modal-entry-gate" class="hidden fixed inset-0 z-[90] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="bg-slate-900 text-white border border-emerald-500/50 rounded-2xl p-5 sm:p-6 w-full max-w-md shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+    <div id="modal-entry-gate" class="hidden fixed inset-0 z-[90] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 tm-safe-pad">
+        <div class="tm-themed-modal bg-slate-900 text-white border border-emerald-500/50 rounded-2xl p-4 sm:p-6 w-full max-w-md shadow-2xl space-y-4 max-h-[88dvh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-slate-700 pb-3">
                 <div class="flex items-center gap-2.5">
                     <img src="./assets/img/ICO.jpeg" alt="Tiro Maestro" class="w-10 h-10 rounded-xl object-cover border border-emerald-400/60">

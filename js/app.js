@@ -517,15 +517,18 @@
         if (!elements.modulesGrid) return;
         elements.modulesGrid.innerHTML = '';
 
-        modules.forEach((mod) => {
+        modules.forEach((mod, idx) => {
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = `tm-card p-5 sm:p-6 rounded-xl shadow-md flex flex-col items-center justify-center text-center border-t-4 ${mod.borderClass}`;
+            const isLastOdd = idx === modules.length - 1;
+            btn.className = `tm-card ${isLastOdd ? 'tm-card-last' : ''} p-3.5 sm:p-5 rounded-xl shadow-md flex flex-col items-center justify-center text-center border-t-4 ${mod.borderClass}`;
             btn.dataset.moduleId = mod.id;
             btn.innerHTML = `
-                <span class="text-4xl mb-2.5" aria-hidden="true">${mod.icon}</span>
-                <h2 class="text-lg sm:text-xl font-bold text-slate-800 mb-1">${mod.title}</h2>
-                <p class="text-xs sm:text-sm text-slate-500 leading-snug">${mod.description}</p>
+                <span class="text-3xl sm:text-4xl mb-1.5 sm:mb-2.5 shrink-0" aria-hidden="true">${mod.icon}</span>
+                <div class="min-w-0">
+                    <h2 class="text-sm sm:text-lg font-bold text-slate-800 mb-0.5 sm:mb-1 leading-tight">${mod.title}</h2>
+                    <p class="text-[11px] sm:text-xs text-slate-500 leading-snug">${mod.description}</p>
+                </div>
             `;
             btn.addEventListener('click', () => abrirModulo(mod.id));
             elements.modulesGrid.appendChild(btn);
@@ -916,11 +919,17 @@
     const entryRestoreBtn = document.getElementById('btn-entry-restore');
 
     let hasEnteredSession = false;
+    function setMenuLocked(locked) {
+        if (!elements.menuContainer) return;
+        elements.menuContainer.classList.toggle('tm-locked', !!locked);
+    }
+
     function completeEntry(name, isGuest = false) {
         if (Profile) {
             Profile.setActiveUser(name);
         }
         hasEnteredSession = true;
+        setMenuLocked(false);
         if (entryModal) entryModal.classList.add('hidden');
         refreshProfileAndDashboard();
         showToast(isGuest ? 'Sesión iniciada como Invitado' : `Bienvenido, ${name}`);
@@ -1016,9 +1025,20 @@
         btnLogoutShell.addEventListener('click', () => {
             hasEnteredSession = false;
             if (activeModuleId) volverAlMenu();
+            setMenuLocked(true);
             openEntryGate(false);
         });
     }
+
+    // En celulares (Android/iOS bfcache), al reabrir o restaurar la app desde memoria, exigir Modal de Entrada
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) {
+            hasEnteredSession = false;
+            if (activeModuleId) volverAlMenu();
+            setMenuLocked(true);
+            openEntryGate(false);
+        }
+    });
 
     // Botón Reiniciar Todo (reinicia todos los módulos para el jugador activo)
     const btnResetAllModules = document.getElementById('btn-reset-all-modules');
