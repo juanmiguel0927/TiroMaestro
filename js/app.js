@@ -74,41 +74,44 @@
 
     // --- UI: Ajustes Globales (Tema, Paño, Audio) ---
     function renderClothPicker() {
-        if (!elements.clothPicker || !Settings) return;
+        if (!Settings) return;
         const current = Settings.get();
-        elements.clothPicker.innerHTML = '';
-
-        Settings.CLOTH_PRESETS.forEach((preset) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = `tm-cloth-dot ${current.cloth === preset.id ? 'active' : ''}`;
-            btn.style.background = preset.color;
-            btn.title = `Paño: ${preset.label}`;
-            btn.addEventListener('click', () => {
-                Settings.update({ cloth: preset.id }, elements.marcoApp);
-                renderClothPicker();
-                showToast(`Paño cambiado a ${preset.label}`);
+        const targets = [elements.clothPicker, document.getElementById('tm-cloth-picker-mob')].filter(Boolean);
+        targets.forEach((container) => {
+            container.innerHTML = '';
+            Settings.CLOTH_PRESETS.forEach((preset) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `tm-cloth-dot ${current.cloth === preset.id ? 'active' : ''}`;
+                btn.style.background = preset.color;
+                btn.title = `Paño: ${preset.label}`;
+                btn.addEventListener('click', () => {
+                    Settings.update({ cloth: preset.id }, elements.marcoApp);
+                    renderClothPicker();
+                    showToast(`Paño cambiado a ${preset.label}`);
+                });
+                container.appendChild(btn);
             });
-            elements.clothPicker.appendChild(btn);
         });
     }
 
     function refreshSettingsButtons() {
         if (!Settings) return;
         const s = Settings.get();
+        const themeLabel = s.darkMode ? '🌙 Oscuro' : '☀️ Claro';
+        const audioLabel = s.audioMuted ? '🔇 Silencio' : '🔊 Sonido';
 
-        if (elements.btnThemeHome) {
-            elements.btnThemeHome.textContent = s.darkMode ? '🌙 Oscuro' : '☀️ Claro';
-        }
-        if (elements.btnThemeVisor) {
-            elements.btnThemeVisor.textContent = s.darkMode ? '🌙' : '☀️';
-        }
-        if (elements.btnAudioHome) {
-            elements.btnAudioHome.textContent = s.audioMuted ? '🔇 Silencio' : '🔊 Sonido';
-        }
-        if (elements.btnAudioVisor) {
-            elements.btnAudioVisor.textContent = s.audioMuted ? '🔇' : '🔊';
-        }
+        if (elements.btnThemeHome) elements.btnThemeHome.textContent = themeLabel;
+        if (elements.btnThemeVisor) elements.btnThemeVisor.textContent = s.darkMode ? '🌙' : '☀️';
+        if (elements.btnAudioHome) elements.btnAudioHome.textContent = audioLabel;
+        if (elements.btnAudioVisor) elements.btnAudioVisor.textContent = s.audioMuted ? '🔇' : '🔊';
+
+        const btnThemeMob = document.getElementById('btn-theme-mob');
+        const btnThemeMore = document.getElementById('btn-theme-more');
+        const btnAudioMore = document.getElementById('btn-audio-more');
+        if (btnThemeMob) btnThemeMob.textContent = s.darkMode ? '🌙' : '☀️';
+        if (btnThemeMore) btnThemeMore.textContent = themeLabel;
+        if (btnAudioMore) btnAudioMore.textContent = audioLabel;
     }
 
     function toggleTheme() {
@@ -132,10 +135,11 @@
         if (!Profile) return;
         const state = Profile.getState();
 
-        const userBadge = document.getElementById('tm-user-badge');
-        if (userBadge) {
-            userBadge.textContent = `👤 ${state.activeUser || 'Invitado'}`;
-        }
+        const displayUser = `👤 ${state.activeUser || 'Invitado'}`;
+        ['tm-user-badge', 'tm-user-badge-mob', 'tm-user-badge-more'].forEach((id) => {
+            const node = document.getElementById(id);
+            if (node) node.textContent = displayUser;
+        });
         if (elements.userSelect) {
             elements.userSelect.innerHTML = '';
             if (state.users.length === 0) {
@@ -251,22 +255,27 @@
 
         const todayDow = new Date().getDay();
         const todayItem = days.find((d) => d.dow === todayDow) || days[0];
+        const todayHtml = todayItem ? `
+            <div class="min-w-0">
+                <div class="flex items-center gap-2 mb-0.5 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-black text-[10px] uppercase">🎯 HOY • ${todayItem.day}</span>
+                    <strong class="text-white text-xs sm:text-sm">${todayItem.title}</strong>
+                </div>
+                <p class="text-[11px] text-slate-200 leading-snug">${todayItem.desc}</p>
+            </div>
+            <button type="button" class="tm-start-today-btn px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shrink-0 shadow-lg transition-all active:scale-95">▶ Empezar HOY</button>
+        ` : '';
         const todayEl = document.getElementById('weekly-plan-today');
         if (todayEl && todayItem) {
-            todayEl.innerHTML = `
-                <div class="min-w-0">
-                    <div class="flex items-center gap-2 mb-0.5">
-                        <span class="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 font-black text-[10px] uppercase">🎯 HOY • ${todayItem.day}</span>
-                        <strong class="text-white text-xs sm:text-sm">${todayItem.title}</strong>
-                    </div>
-                    <p class="text-[11px] text-slate-200">${todayItem.desc}</p>
-                </div>
-                <button id="btn-start-today-plan" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs shrink-0 shadow-lg transition-transform active:scale-95">▶ Empezar HOY</button>
-            `;
-            const startTodayBtn = document.getElementById('btn-start-today-plan');
-            if (startTodayBtn) {
-                startTodayBtn.addEventListener('click', () => abrirModulo(todayItem.mod, true, todayItem.action || ''));
-            }
+            todayEl.innerHTML = todayHtml;
+            const b = todayEl.querySelector('.tm-start-today-btn');
+            if (b) b.addEventListener('click', () => abrirModulo(todayItem.mod, true, todayItem.action || ''));
+        }
+        const mobTodaySlot = document.getElementById('mob-home-today-slot');
+        if (mobTodaySlot && todayItem) {
+            mobTodaySlot.innerHTML = `<div class="tm-dark-surface bg-emerald-950/90 border border-emerald-400/70 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 shadow-lg">${todayHtml}</div>`;
+            const b2 = mobTodaySlot.querySelector('.tm-start-today-btn');
+            if (b2) b2.addEventListener('click', () => abrirModulo(todayItem.mod, true, todayItem.action || ''));
         }
         gridEl.innerHTML = '';
         days.forEach((d) => {
@@ -378,6 +387,15 @@
         };
         checkBackupReminder(totalXp);
         populateCoachCompareSelectors();
+        // Actualizar Hero Card moderno con nivel, saludo y progreso de XP
+        const heroLvl = document.getElementById('hero-level-pill');
+        const heroGreet = document.getElementById('hero-player-greeting');
+        const heroNext = document.getElementById('hero-xp-next');
+        const heroBar = document.getElementById('hero-xp-bar');
+        if (heroLvl) heroLvl.textContent = `🏆 Nivel ${levelNum} • ${totalXp} XP`;
+        if (heroGreet) heroGreet.textContent = `Hola, ${userName || 'Invitado'} (${levelTitle})`;
+        if (heroNext) heroNext.textContent = `${300 - (totalXp % 300)} XP para Nivel ${levelNum + 1}`;
+        if (heroBar) heroBar.style.width = `${levelPct}%`;
         sumEl.textContent = `Nivel ${levelNum} (${levelTitle}) • ${totalXp} XP acumulados • ${unlockedCount}/${achievements.length} logros desbloqueados`;
         if (lvlEl) lvlEl.textContent = `Nivel ${levelNum} — ${levelTitle}`;
         if (xpEl) xpEl.textContent = `${totalXp} XP • ${unlockedCount}/${achievements.length} Logros`;
@@ -497,20 +515,59 @@
     // --- Botón Instalar App (PWA) ---
     let deferredInstallPrompt = null;
     const btnInstallPwa = document.getElementById('btn-install-pwa');
+    const btnInstallPwaMob = document.getElementById('btn-install-pwa-mob');
     window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredInstallPrompt = e;
         if (btnInstallPwa) btnInstallPwa.classList.remove('hidden');
+        if (btnInstallPwaMob) btnInstallPwaMob.classList.remove('hidden');
     });
-    if (btnInstallPwa) {
-        btnInstallPwa.addEventListener('click', async () => {
-            if (!deferredInstallPrompt) return;
-            deferredInstallPrompt.prompt();
-            try { await deferredInstallPrompt.userChoice; } catch (e) {}
-            deferredInstallPrompt = null;
-            btnInstallPwa.classList.add('hidden');
+    const handleInstallClick = async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        try { await deferredInstallPrompt.userChoice; } catch (e) {}
+        deferredInstallPrompt = null;
+        if (btnInstallPwa) btnInstallPwa.classList.add('hidden');
+        if (btnInstallPwaMob) btnInstallPwaMob.classList.add('hidden');
+    };
+    if (btnInstallPwa) btnInstallPwa.addEventListener('click', handleInstallClick);
+    if (btnInstallPwaMob) btnInstallPwaMob.addEventListener('click', handleInstallClick);
+
+    // --- Navegación Inferior Nativa (Móvil / Tablet < 1024px) ---
+    let activeMobTab = 'home';
+    function setMobileTab(tabName) {
+        activeMobTab = tabName || 'home';
+        document.querySelectorAll('.tm-mob-section').forEach((sec) => {
+            sec.classList.toggle('tm-mob-active', sec.dataset.mobTab === activeMobTab);
         });
+        document.querySelectorAll('.tm-bnav-btn').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.navTab === activeMobTab);
+        });
+        if (activeMobTab === 'plan') {
+            const gb = document.getElementById('gam-hub-body');
+            if (gb && gb.classList.contains('hidden')) {
+                gb.classList.remove('hidden');
+                const tg = document.getElementById('btn-toggle-gam');
+                if (tg) tg.textContent = '▲ Ocultar';
+            }
+        }
+        if (elements.menuContainer) elements.menuContainer.scrollTo({ top: 0, behavior: 'smooth' });
     }
+    document.querySelectorAll('.tm-bnav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setMobileTab(btn.dataset.navTab));
+    });
+    setMobileTab('home');
+
+    // Conectar controles de la pestaña Más y Header Móvil con las acciones globales
+    const bindClick = (id, fn) => { const n = document.getElementById(id); if (n) n.addEventListener('click', fn); };
+    bindClick('btn-theme-mob', toggleTheme);
+    bindClick('btn-theme-more', toggleTheme);
+    bindClick('btn-audio-more', toggleAudio);
+    bindClick('btn-export-mob', () => { if (elements.btnExport) elements.btnExport.click(); });
+    bindClick('btn-import-mob', () => { if (elements.inputRestore) elements.inputRestore.click(); });
+    bindClick('btn-reset-mob', () => { const b = document.getElementById('btn-reset-all-modules'); if (b) b.click(); });
+    bindClick('btn-logout-mob', () => { const b = document.getElementById('btn-logout-shell'); if (b) b.click(); });
+    bindClick('btn-logout-more', () => { const b = document.getElementById('btn-logout-shell'); if (b) b.click(); });
 
     // --- UI: Tarjetas y Navegación ---
     function renderMenuCards() {
@@ -521,12 +578,12 @@
             const btn = document.createElement('button');
             btn.type = 'button';
             const isLastOdd = idx === modules.length - 1;
-            btn.className = `tm-card ${isLastOdd ? 'tm-card-last' : ''} p-3.5 sm:p-5 rounded-xl shadow-md flex flex-col items-center justify-center text-center border-t-4 ${mod.borderClass}`;
+            btn.className = `tm-card ${isLastOdd ? 'tm-card-last' : ''} p-4 sm:p-5 rounded-2xl shadow-lg flex flex-col items-center justify-center text-center border-t-4 ${mod.borderClass} active:scale-95 transition-all`;
             btn.dataset.moduleId = mod.id;
             btn.innerHTML = `
-                <span class="text-3xl sm:text-4xl mb-1.5 sm:mb-2.5 shrink-0" aria-hidden="true">${mod.icon}</span>
+                <span class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-2xl sm:text-3xl mb-2 shrink-0 shadow-sm" aria-hidden="true">${mod.icon}</span>
                 <div class="min-w-0">
-                    <h2 class="text-sm sm:text-lg font-bold text-slate-800 mb-0.5 sm:mb-1 leading-tight">${mod.title}</h2>
+                    <h2 class="text-sm sm:text-base font-extrabold text-slate-800 mb-0.5 leading-tight">${mod.title}</h2>
                     <p class="text-[11px] sm:text-xs text-slate-500 leading-snug">${mod.description}</p>
                 </div>
             `;

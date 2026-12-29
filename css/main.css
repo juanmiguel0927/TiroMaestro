@@ -250,6 +250,71 @@ body.tm-light-mode #barra-superior button.tm-quick-btn.active {
     border-color: #0284c7 !important;
 }
 
+/* ==========================================
+   ESTÉTICA NATIVA: HERO CARD + BOTTOM NAV BAR
+   ========================================== */
+.tm-hero-card {
+    background: linear-gradient(135deg, #047857 0%, #0f766e 48%, #312e81 100%);
+}
+.tm-hero-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 85% 15%, rgba(250, 204, 21, 0.22), transparent 55%);
+    pointer-events: none;
+}
+
+/* En móvil y tablet (< 1024px): mostrar únicamente la sección de la pestaña activa */
+@media (max-width: 1023px) {
+    .tm-mob-section:not(.tm-mob-active) {
+        display: none !important;
+    }
+    #menu-container {
+        padding-bottom: calc(5.2rem + env(safe-area-inset-bottom)) !important;
+    }
+}
+
+/* Bottom Navigation Bar fija con backdrop-blur y área segura */
+.tm-bottom-nav {
+    background: rgba(15, 23, 42, 0.90);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+    padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
+}
+body.tm-light-mode .tm-bottom-nav {
+    background: rgba(255, 255, 255, 0.93);
+    border-top: 1px solid rgba(15, 23, 42, 0.12);
+    box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.tm-bnav-btn {
+    position: relative;
+    color: #94a3b8;
+}
+body.tm-light-mode .tm-bnav-btn {
+    color: #475569;
+}
+.tm-bnav-btn.active {
+    background: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+}
+body.tm-light-mode .tm-bnav-btn.active {
+    background: rgba(16, 185, 129, 0.15);
+    color: #047857;
+}
+.tm-bnav-btn.active::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: 28%;
+    right: 28%;
+    height: 3px;
+    border-radius: 9999px;
+    background: #10b981;
+}
+
 /* Tarjetas de módulos */
 .tm-card {
     background: rgba(255, 255, 255, 0.96);

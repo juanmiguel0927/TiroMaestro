@@ -42,187 +42,297 @@
     <!-- ========================================== -->
     <!-- 1. MENÚ PRINCIPAL Y DASHBOARD UNIFICADO    -->
     <!-- ========================================== -->
-    <div id="menu-container" class="tm-locked h-full w-full flex flex-col items-center p-2.5 sm:p-5 lg:p-6 overflow-y-auto bg-black/25 tm-safe-pad">
+    <div id="menu-container" class="tm-locked h-full w-full flex flex-col items-center px-3 pt-2.5 pb-24 lg:p-6 overflow-y-auto overflow-x-hidden bg-black/25 tm-safe-pad">
 
-        <!-- Barra superior: Perfil único + Controles globales -->
-        <div class="w-full max-w-6xl tm-glass rounded-2xl px-3 py-2.5 sm:px-4 mb-3 sm:mb-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 text-white shadow-xl">
-            <!-- Perfil de jugador y sesión -->
-            <div class="flex items-center justify-between lg:justify-start gap-1.5 sm:gap-2 flex-wrap">
-                <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="text-[11px] font-bold uppercase tracking-wider opacity-75 hidden sm:inline">Jugador:</span>
-                    <span id="tm-user-badge" class="inline-flex items-center gap-1.5 bg-slate-800/95 text-white text-xs sm:text-sm font-bold rounded-lg px-2.5 sm:px-3 py-1.5 border border-slate-600 truncate max-w-[150px] sm:max-w-[190px]">👤 Invitado</span>
-                </div>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                    <button id="btn-logout-shell" type="button" class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] sm:text-xs font-bold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Cerrar sesión para cambiar o crear jugador">
-                        🚪 <span>Salir</span><span class="hidden sm:inline"> / Cambiar</span>
-                    </button>
-                    <button id="btn-reset-all-modules" type="button" class="bg-red-700 hover:bg-red-600 text-white text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Reiniciar progreso de todos los módulos del jugador actual">
-                        ↺ <span class="hidden sm:inline">Reiniciar Todo</span>
-                    </button>
-                    <button id="btn-export-backup" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-[11px] sm:text-xs font-semibold px-2 sm:px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Exportar respaldo global (.json)">
-                        ⬇ <span class="hidden md:inline">Respaldar</span>
-                    </button>
-                    <button id="btn-import-backup" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-[11px] sm:text-xs font-semibold px-2 sm:px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Importar respaldo global (.json)">
-                        ⬆ <span class="hidden md:inline">Restaurar</span>
-                    </button>
-                    <input id="input-import-backup" type="file" accept=".json,application/json" class="hidden">
+        <!-- Cabecera compacta exclusiva de Móvil y Tablet (< 1024px) -->
+        <div class="flex lg:hidden w-full max-w-2xl tm-glass rounded-2xl px-3 py-2 mb-3 items-center justify-between gap-2 shadow-lg">
+            <div class="flex items-center gap-2 min-w-0">
+                <img src="./assets/img/ICO.jpeg" alt="Tiro Maestro" class="w-8 h-8 rounded-xl object-cover border border-emerald-400/60 shrink-0">
+                <div class="min-w-0">
+                    <span class="block text-sm font-black tracking-tight leading-none truncate">Tiro Maestro</span>
+                    <span id="tm-user-badge-mob" class="block text-[11px] font-semibold opacity-80 truncate">👤 Invitado</span>
                 </div>
             </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-theme-mob" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl transition-all active:scale-95" title="Cambiar tema">☀️</button>
+                <button id="btn-logout-mob" type="button" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl transition-all active:scale-95" title="Cambiar de jugador">🚪</button>
+            </div>
+        </div>
 
-            <!-- Controles globales: Color de paño, Tema y Audio -->
-            <div class="flex items-center justify-between lg:justify-end gap-2 sm:gap-2.5 flex-wrap border-t border-slate-400/25 pt-2 lg:border-t-0 lg:pt-0">
+        <!-- Barra superior completa para Computador (>= 1024px) -->
+        <div class="hidden lg:flex w-full max-w-7xl tm-glass rounded-2xl px-4 py-2.5 mb-5 items-center justify-between gap-3 text-white shadow-xl">
+            <div class="flex items-center gap-2 min-w-0">
+                <img src="./assets/img/ICO.jpeg" alt="Tiro Maestro" class="w-8 h-8 rounded-xl object-cover border border-emerald-400/60 shrink-0">
+                <span class="text-[11px] font-bold uppercase tracking-wider opacity-75">Jugador:</span>
+                <span id="tm-user-badge" class="inline-flex items-center gap-1.5 bg-slate-800/95 text-white text-sm font-bold rounded-xl px-3 py-1.5 border border-slate-600 truncate max-w-[190px]">👤 Invitado</span>
+                <button id="btn-logout-shell" type="button" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl transition-all active:scale-95 whitespace-nowrap" title="Cerrar sesión para cambiar o crear jugador">
+                    🚪 Salir / Cambiar
+                </button>
+                <button id="btn-reset-all-modules" type="button" class="bg-red-700 hover:bg-red-600 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl transition-all active:scale-95 whitespace-nowrap" title="Reiniciar progreso de todos los módulos del jugador actual">
+                    ↺ Reiniciar Todo
+                </button>
+                <button id="btn-export-backup" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-2.5 py-1.5 rounded-xl transition-all active:scale-95 whitespace-nowrap" title="Exportar respaldo global (.json)">
+                    ⬇ Respaldar
+                </button>
+                <button id="btn-import-backup" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-2.5 py-1.5 rounded-xl transition-all active:scale-95 whitespace-nowrap" title="Importar respaldo global (.json)">
+                    ⬆ Restaurar
+                </button>
+                <input id="input-import-backup" type="file" accept=".json,application/json" class="hidden">
+            </div>
+
+            <div class="flex items-center gap-2.5 shrink-0">
                 <div id="tm-cloth-picker" class="flex items-center gap-1.5" title="Color de paño"></div>
-                <div class="flex items-center gap-1.5">
-                    <button id="btn-install-pwa" type="button" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-bold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Instalar Tiro Maestro como aplicación en tu dispositivo">
-                        📲 Instalar
-                    </button>
-                    <button id="btn-theme-home" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-[11px] sm:text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Cambiar tema oscuro / claro">
-                        ☀️ Claro
-                    </button>
-                    <button id="btn-audio-home" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-[11px] sm:text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap" title="Silenciar o activar audio global">
-                        🔊 Sonido
-                    </button>
-                </div>
+                <button id="btn-install-pwa" type="button" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl transition-all active:scale-95 whitespace-nowrap" title="Instalar Tiro Maestro">
+                    📲 Instalar
+                </button>
+                <button id="btn-theme-home" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-2.5 py-1.5 rounded-xl transition-all active:scale-95 whitespace-nowrap" title="Cambiar tema oscuro / claro">
+                    ☀️ Claro
+                </button>
+                <button id="btn-audio-home" type="button" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold px-2.5 py-1.5 rounded-xl transition-all active:scale-95 whitespace-nowrap" title="Silenciar o activar audio global">
+                    🔊 Sonido
+                </button>
             </div>
         </div>
 
         <!-- Recordatorio discreto de respaldo semanal (cada 7 días) -->
-        <div id="tm-backup-reminder" class="hidden w-full max-w-6xl mb-3 tm-glass rounded-xl px-3.5 py-2 border border-amber-500/50 flex flex-wrap items-center justify-between gap-2 text-xs shadow-md">
-            <span class="font-semibold">💾 Han pasado más de 7 días sin respaldar tu progreso. Guarda una copia JSON para no perder tus datos.</span>
+        <div id="tm-backup-reminder" class="hidden w-full max-w-2xl lg:max-w-7xl mb-3 tm-glass rounded-2xl px-3.5 py-2.5 border border-amber-500/50 flex flex-wrap items-center justify-between gap-2 text-xs shadow-md">
+            <span class="font-semibold">💾 Han pasado más de 7 días sin respaldar tu progreso. Guarda una copia JSON.</span>
             <div class="flex items-center gap-1.5">
-                <button id="btn-reminder-backup" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">⬇ Respaldar ahora</button>
-                <button id="btn-reminder-dismiss" type="button" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-[11px]">Luego</button>
+                <button id="btn-reminder-backup" type="button" class="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] active:scale-95">⬇ Respaldar</button>
+                <button id="btn-reminder-dismiss" type="button" class="px-2 py-1 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-[11px] active:scale-95">Luego</button>
             </div>
         </div>
 
-        <!-- Encabezado -->
-        <header class="tm-hero text-center mb-3 sm:mb-5 max-w-3xl px-2">
-            <span class="tm-hero-badge inline-block px-3 py-0.5 mb-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-widest rounded-full bg-black/40 text-emerald-300 border border-white/15">
-                Plataforma Integral de Billar
-            </span>
-            <h1 class="text-2xl sm:text-4xl lg:text-5xl font-extrabold text-yellow-400 mb-1 leading-tight tm-title-shadow">
-                Tiro Maestro
-            </h1>
-            <p class="tm-hero-sub text-slate-100 text-xs sm:text-base font-medium tm-subtitle-shadow">
-                Entrena, evalúa y perfecciona tu juego desde un solo lugar
-            </p>
-            <button id="btn-routine-5min" type="button" class="mt-2.5 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white text-xs sm:text-sm font-extrabold shadow-lg border border-emerald-300/40 transition active:scale-95">
-                ⚡ Rutina 5 min: Puntería antes de Jugar
-            </button>
-        </header>
+        <!-- ======================================================= -->
+        <!-- DASHBOARD 2 COLUMNAS EN PC (>=1024px) / 4 TABS EN MÓVIL -->
+        <!-- ======================================================= -->
+        <div class="w-full max-w-2xl lg:max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
 
-        <!-- Dashboard de progreso unificado -->
-        <section id="tm-dashboard" class="w-full max-w-6xl grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3.5 sm:mb-5" aria-label="Resumen de progreso">
-            <div class="tm-glass rounded-xl p-2.5 sm:p-3 text-white shadow-md flex items-center gap-2.5 sm:gap-3">
-                <span class="text-xl sm:text-2xl shrink-0" aria-hidden="true">📝</span>
-                <div class="min-w-0">
-                    <p class="text-[10px] sm:text-[11px] uppercase tracking-wider opacity-70 truncate">Examen Pool</p>
-                    <p id="stat-examen-val" class="text-sm sm:text-lg font-extrabold text-emerald-400 leading-tight">—</p>
-                    <p id="stat-examen-sub" class="text-[10px] sm:text-[11px] opacity-80 truncate">Sin evaluar</p>
-                </div>
-            </div>
-            <div class="tm-glass rounded-xl p-2.5 sm:p-3 text-white shadow-md flex items-center gap-2.5 sm:gap-3">
-                <span class="text-xl sm:text-2xl shrink-0" aria-hidden="true">🎱</span>
-                <div class="min-w-0">
-                    <p class="text-[10px] sm:text-[11px] uppercase tracking-wider opacity-70 truncate">Entrenamientos</p>
-                    <p id="stat-entrenamiento-val" class="text-sm sm:text-lg font-extrabold text-amber-400 leading-tight">—</p>
-                    <p id="stat-entrenamiento-sub" class="text-[10px] sm:text-[11px] opacity-80 truncate">Sin iniciar</p>
-                </div>
-            </div>
-            <div class="tm-glass rounded-xl p-2.5 sm:p-3 text-white shadow-md flex items-center gap-2.5 sm:gap-3">
-                <span class="text-xl sm:text-2xl shrink-0" aria-hidden="true">💎</span>
-                <div class="min-w-0">
-                    <p class="text-[10px] sm:text-[11px] uppercase tracking-wider opacity-70 truncate">Diamantes</p>
-                    <p id="stat-diamantes-val" class="text-sm sm:text-lg font-extrabold text-sky-400 leading-tight">0</p>
-                    <p id="stat-diamantes-sub" class="text-[10px] sm:text-[11px] opacity-80 truncate">tiros guardados</p>
-                </div>
-            </div>
-            <div class="tm-glass rounded-xl p-2.5 sm:p-3 text-white shadow-md flex items-center gap-2.5 sm:gap-3">
-                <span class="text-xl sm:text-2xl shrink-0" aria-hidden="true">🎯</span>
-                <div class="min-w-0">
-                    <p class="text-[10px] sm:text-[11px] uppercase tracking-wider opacity-70 truncate">Técnica</p>
-                    <p id="stat-tecnica-val" class="text-sm sm:text-lg font-extrabold text-purple-400 leading-tight">—</p>
-                    <p id="stat-tecnica-sub" class="text-[10px] sm:text-[11px] opacity-80 truncate">Disponible</p>
-                </div>
-            </div>
-        </section>
+            <!-- COLUMNA IZQUIERDA (PC: 7 cols) -->
+            <div class="lg:col-span-7 space-y-4 min-w-0">
 
-        <!-- Cuadrícula de módulos -->
-        <main id="modules-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5 lg:gap-4 w-full max-w-6xl" aria-label="Módulos de Tiro Maestro">
-            <!-- Tarjetas generadas dinámicamente desde js/config.js -->
-        </main>
+                <!-- TAB 1 MÓVIL: INICIO (Hero Card + Métricas + Acceso HOY) -->
+                <div data-mob-tab="home" class="tm-mob-section space-y-3.5">
+                    <!-- Hero Card con degradado moderno -->
+                    <section class="tm-hero-card relative overflow-hidden rounded-2xl p-4 sm:p-5 text-white shadow-2xl border border-emerald-300/30">
+                        <div class="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-sm text-[10px] font-extrabold uppercase tracking-wider text-emerald-200 border border-white/20">
+                                        🎱 Plataforma Integral
+                                    </span>
+                                    <span id="hero-level-pill" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[10px] font-extrabold border border-amber-300/40">
+                                        🏆 Nivel 1 • 0 XP
+                                    </span>
+                                </div>
+                                <h1 class="text-2xl sm:text-3xl font-black tracking-tight leading-tight text-white">
+                                    Tiro Maestro
+                                </h1>
+                                <p class="text-xs sm:text-sm text-emerald-50/90 font-medium leading-snug">
+                                    Entrena, evalúa y perfecciona tu precisión desde un solo lugar.
+                                </p>
+                            </div>
+                            <button id="btn-routine-5min" type="button" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-black shadow-lg transition-all active:scale-95">
+                                ⚡ Rutina 5 min
+                            </button>
+                        </div>
+                        <!-- Barra de progreso de nivel dentro del Hero -->
+                        <div class="relative z-10 mt-3.5 pt-3 border-t border-white/15">
+                            <div class="flex items-center justify-between text-[11px] font-bold text-emerald-100 mb-1">
+                                <span id="hero-player-greeting">Hola, Invitado</span>
+                                <span id="hero-xp-next">Progreso de nivel</span>
+                            </div>
+                            <div class="w-full h-2 bg-black/30 rounded-full overflow-hidden">
+                                <div id="hero-xp-bar" class="h-full bg-gradient-to-r from-amber-300 to-emerald-300 rounded-full transition-all duration-500" style="width:0%"></div>
+                            </div>
+                        </div>
+                    </section>
 
-        <!-- Plan de Entrenamiento Semanal Automático (20 min/día) -->
-        <section id="weekly-plan-section" class="w-full max-w-6xl mt-3.5 sm:mt-4 tm-glass rounded-2xl p-3 sm:p-4 text-white shadow-xl border border-emerald-500/30 space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h2 class="text-xs sm:text-sm font-black uppercase tracking-wider text-emerald-300">📅 Plan Semanal Automático (20 min/día)</h2>
-                    <p id="weekly-plan-focus" class="text-[11px] text-slate-200"></p>
-                </div>
-                <button id="btn-toggle-plan" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-white">👁️ Ver Plan (7 días)</button>
-            </div>
-            <!-- Tarjeta compacta destacada: Tu entrenamiento de HOY -->
-            <div id="weekly-plan-today" class="tm-dark-surface bg-emerald-950/90 border border-emerald-400/70 rounded-xl p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2 shadow-md"></div>
-            <div id="weekly-plan-grid" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2 text-xs"></div>
-        </section>
+                    <!-- Dashboard de 4 métricas con píldoras semánticas -->
+                    <section id="tm-dashboard" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" aria-label="Resumen de progreso">
+                        <div class="tm-glass rounded-2xl p-3 text-white shadow-md flex items-center gap-2.5 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-lg shrink-0" aria-hidden="true">📝</span>
+                            <div class="min-w-0">
+                                <p class="text-[10px] uppercase tracking-wider opacity-75 truncate font-bold">Examen</p>
+                                <p id="stat-examen-val" class="text-sm sm:text-base font-black text-emerald-400 leading-tight truncate">—</p>
+                                <p id="stat-examen-sub" class="text-[10px] opacity-80 truncate">Sin evaluar</p>
+                            </div>
+                        </div>
+                        <div class="tm-glass rounded-2xl p-3 text-white shadow-md flex items-center gap-2.5 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-lg shrink-0" aria-hidden="true">🎱</span>
+                            <div class="min-w-0">
+                                <p class="text-[10px] uppercase tracking-wider opacity-75 truncate font-bold">Entreno</p>
+                                <p id="stat-entrenamiento-val" class="text-sm sm:text-base font-black text-amber-400 leading-tight truncate">—</p>
+                                <p id="stat-entrenamiento-sub" class="text-[10px] opacity-80 truncate">Sin iniciar</p>
+                            </div>
+                        </div>
+                        <div class="tm-glass rounded-2xl p-3 text-white shadow-md flex items-center gap-2.5 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-lg shrink-0" aria-hidden="true">💎</span>
+                            <div class="min-w-0">
+                                <p class="text-[10px] uppercase tracking-wider opacity-75 truncate font-bold">Diamantes</p>
+                                <p id="stat-diamantes-val" class="text-sm sm:text-base font-black text-sky-400 leading-tight truncate">0</p>
+                                <p id="stat-diamantes-sub" class="text-[10px] opacity-80 truncate">tiros guardados</p>
+                            </div>
+                        </div>
+                        <div class="tm-glass rounded-2xl p-3 text-white shadow-md flex items-center gap-2.5 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-400/30 flex items-center justify-center text-lg shrink-0" aria-hidden="true">🎯</span>
+                            <div class="min-w-0">
+                                <p class="text-[10px] uppercase tracking-wider opacity-75 truncate font-bold">Técnica</p>
+                                <p id="stat-tecnica-val" class="text-sm sm:text-base font-black text-purple-400 leading-tight truncate">—</p>
+                                <p id="stat-tecnica-sub" class="text-[10px] opacity-80 truncate">Disponible</p>
+                            </div>
+                        </div>
+                    </section>
 
-        <!-- Centro de Gamificación Global (Consolidado + Filtros por Módulo) -->
-        <section id="gamification-hub-section" class="w-full max-w-6xl mt-3.5 sm:mt-4 tm-glass rounded-2xl p-3 sm:p-4 text-white shadow-xl border border-amber-500/35">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                <div>
-                    <h2 class="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-300">🏆 Centro de Gamificación Global</h2>
-                    <p id="gam-global-summary" class="text-[11px] text-slate-200"></p>
+                    <!-- Tarjeta rápida HOY visible en Tab Inicio (móvil) -->
+                    <div id="mob-home-today-slot" class="lg:hidden"></div>
                 </div>
-                <div class="flex items-center gap-1.5">
-                    <button id="btn-export-player-card" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold" title="Descargar Tarjeta de Jugador en PNG">📸 Tarjeta PNG</button>
-                    <button id="btn-toggle-gam" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-white">🏅 Ver Progreso y Logros</button>
-                </div>
-            </div>
-            <div id="gam-hub-body" class="hidden space-y-3 text-xs">
-                <!-- Barra XP Global -->
-                <div class="tm-dark-surface bg-slate-900/90 rounded-xl p-3 border border-amber-500/40 space-y-1.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span id="gam-level-badge" class="font-black text-sm text-amber-300">Nivel 1 — Novato</span>
-                        <span id="gam-xp-text" class="font-mono font-bold text-xs text-emerald-300">0 XP • 0/10 Logros</span>
+
+                <!-- TAB 2 MÓVIL: MÓDULOS (5 Herramientas) -->
+                <div data-mob-tab="modules" class="tm-mob-section space-y-2.5">
+                    <div class="flex items-center justify-between px-1">
+                        <h2 class="text-xs sm:text-sm font-black uppercase tracking-wider text-white tm-subtitle-shadow">🧰 Herramientas de Entrenamiento</h2>
+                        <span class="px-2 py-0.5 rounded-full bg-black/35 text-[10px] font-bold text-emerald-300 border border-white/15">5 módulos</span>
                     </div>
-                    <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
-                        <div id="gam-xp-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300" style="width:0%"></div>
-                    </div>
+                    <main id="modules-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5 w-full" aria-label="Módulos de Tiro Maestro">
+                        <!-- Tarjetas generadas dinámicamente desde js/config.js -->
+                    </main>
                 </div>
-                <!-- Filtros por módulo -->
-                <div id="gam-filters" class="flex flex-wrap gap-1.5">
-                    <button type="button" data-gam-filter="all" class="tm-gam-filter px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px]">🌐 Unificado</button>
-                    <button type="button" data-gam-filter="diamantes" class="tm-gam-filter px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold text-[11px]">💎 Diamantes</button>
-                    <button type="button" data-gam-filter="examen" class="tm-gam-filter px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold text-[11px]">📝 Examen</button>
-                    <button type="button" data-gam-filter="entrenamiento" class="tm-gam-filter px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold text-[11px]">🎱 Entrenamientos</button>
-                    <button type="button" data-gam-filter="tecnica" class="tm-gam-filter px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold text-[11px]">🎯 Técnica</button>
-                    <button type="button" data-gam-filter="bandas" class="tm-gam-filter px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold text-[11px]">🔄 Herramientas</button>
-                </div>
-                <!-- Tarjetas de progreso por módulo -->
-                <div id="gam-modules-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2"></div>
-                <!-- Logros filtrados -->
-                <div id="gam-badges-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2"></div>
-                <!-- Modo Entrenador: Comparar 2 Jugadores -->
-                <div class="tm-dark-surface bg-slate-900/90 rounded-xl p-3 border border-indigo-500/40 space-y-2">
+
+            </div>
+
+            <!-- COLUMNA DERECHA (PC: 5 cols) / TAB 3 MÓVIL: PLAN Y LOGROS -->
+            <div data-mob-tab="plan" class="tm-mob-section lg:col-span-5 space-y-4 min-w-0">
+
+                <!-- Plan de Entrenamiento Semanal Automático (20 min/día) -->
+                <section id="weekly-plan-section" class="w-full tm-glass rounded-2xl p-3.5 sm:p-4 text-white shadow-xl border border-emerald-500/30 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="font-bold uppercase text-[10px] text-indigo-300">⚔️ Modo Entrenador: Comparar 2 Jugadores</span>
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <select id="gam-compare-a" class="bg-slate-800 text-white border border-slate-600 rounded-lg px-2 py-1 text-[11px] font-bold"></select>
-                            <span class="text-slate-400 font-bold text-[10px]">vs</span>
-                            <select id="gam-compare-b" class="bg-slate-800 text-white border border-slate-600 rounded-lg px-2 py-1 text-[11px] font-bold"></select>
-                            <button id="btn-gam-compare" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px]">📊 Comparar</button>
+                        <div class="min-w-0">
+                            <h2 class="text-xs sm:text-sm font-black uppercase tracking-wider text-emerald-300">📅 Plan Semanal (20 min/día)</h2>
+                            <p id="weekly-plan-focus" class="text-[11px] text-slate-200 leading-snug"></p>
+                        </div>
+                        <button id="btn-toggle-plan" type="button" class="px-2.5 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-white transition-all active:scale-95">👁️ 7 días</button>
+                    </div>
+                    <!-- Tarjeta compacta destacada: Tu entrenamiento de HOY -->
+                    <div id="weekly-plan-today" class="tm-dark-surface bg-emerald-950/90 border border-emerald-400/70 rounded-xl p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2 shadow-md"></div>
+                    <div id="weekly-plan-grid" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+                </section>
+
+                <!-- Centro de Gamificación Global (Consolidado + Filtros por Módulo) -->
+                <section id="gamification-hub-section" class="w-full tm-glass rounded-2xl p-3.5 sm:p-4 text-white shadow-xl border border-amber-500/35">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <div class="min-w-0">
+                            <h2 class="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-300">🏆 Gamificación Global</h2>
+                            <p id="gam-global-summary" class="text-[11px] text-slate-200 leading-snug"></p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button id="btn-export-player-card" type="button" class="px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold transition-all active:scale-95" title="Descargar Tarjeta de Jugador en PNG">📸 PNG</button>
+                            <button id="btn-toggle-gam" type="button" class="px-2.5 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-white transition-all active:scale-95">🏅 Ver Logros</button>
                         </div>
                     </div>
-                    <div id="gam-compare-result" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]"></div>
+                    <div id="gam-hub-body" class="hidden space-y-3 text-xs">
+                        <!-- Barra XP Global -->
+                        <div class="tm-dark-surface bg-slate-900/90 rounded-xl p-3 border border-amber-500/40 space-y-1.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span id="gam-level-badge" class="font-black text-sm text-amber-300">Nivel 1 — Novato</span>
+                                <span id="gam-xp-text" class="font-mono font-bold text-xs text-emerald-300">0 XP • 0/10 Logros</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="gam-xp-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300" style="width:0%"></div>
+                            </div>
+                        </div>
+                        <!-- Filtros por módulo -->
+                        <div id="gam-filters" class="flex flex-wrap gap-1.5">
+                            <button type="button" data-gam-filter="all" class="tm-gam-filter px-2.5 py-1 rounded-xl bg-emerald-600 text-white font-bold text-[11px]">🌐 Unificado</button>
+                            <button type="button" data-gam-filter="diamantes" class="tm-gam-filter px-2.5 py-1 rounded-xl bg-slate-800 text-white font-bold text-[11px]">💎 Diamantes</button>
+                            <button type="button" data-gam-filter="examen" class="tm-gam-filter px-2.5 py-1 rounded-xl bg-slate-800 text-white font-bold text-[11px]">📝 Examen</button>
+                            <button type="button" data-gam-filter="entrenamiento" class="tm-gam-filter px-2.5 py-1 rounded-xl bg-slate-800 text-white font-bold text-[11px]">🎱 Entreno</button>
+                            <button type="button" data-gam-filter="tecnica" class="tm-gam-filter px-2.5 py-1 rounded-xl bg-slate-800 text-white font-bold text-[11px]">🎯 Técnica</button>
+                            <button type="button" data-gam-filter="bandas" class="tm-gam-filter px-2.5 py-1 rounded-xl bg-slate-800 text-white font-bold text-[11px]">🔄 Herram.</button>
+                        </div>
+                        <!-- Tarjetas de progreso por módulo -->
+                        <div id="gam-modules-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                        <!-- Logros filtrados -->
+                        <div id="gam-badges-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                        <!-- Modo Entrenador: Comparar 2 Jugadores -->
+                        <div class="tm-dark-surface bg-slate-900/90 rounded-xl p-3 border border-indigo-500/40 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="font-bold uppercase text-[10px] text-indigo-300">⚔️ Modo Entrenador: Comparar 2 Jugadores</span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <select id="gam-compare-a" class="bg-slate-800 text-white border border-slate-600 rounded-lg px-2 py-1 text-[11px] font-bold"></select>
+                                    <span class="text-slate-400 font-bold text-[10px]">vs</span>
+                                    <select id="gam-compare-b" class="bg-slate-800 text-white border border-slate-600 rounded-lg px-2 py-1 text-[11px] font-bold"></select>
+                                    <button id="btn-gam-compare" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px]">📊 Comparar</button>
+                                </div>
+                            </div>
+                            <div id="gam-compare-result" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]"></div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- TAB 4 MÓVIL: MÁS (Ajustes, Cuenta, Paño, Respaldo y Reinicio — oculto en PC porque ya está en barra superior) -->
+            <div data-mob-tab="more" class="tm-mob-section lg:hidden space-y-3 min-w-0">
+                <div class="tm-glass rounded-2xl p-4 shadow-xl space-y-3">
+                    <h2 class="text-xs font-black uppercase tracking-wider text-emerald-300">👤 Cuenta y Sesión</h2>
+                    <div class="flex items-center justify-between gap-2">
+                        <span id="tm-user-badge-more" class="font-bold text-sm truncate">👤 Invitado</span>
+                        <button id="btn-logout-more" type="button" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs active:scale-95 transition-all">🚪 Cerrar Sesión</button>
+                    </div>
+                </div>
+
+                <div class="tm-glass rounded-2xl p-4 shadow-xl space-y-3">
+                    <h2 class="text-xs font-black uppercase tracking-wider text-sky-400">🎨 Apariencia y Audio</h2>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold">Color de paño</span>
+                        <div id="tm-cloth-picker-mob" class="flex items-center gap-2"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-theme-more" type="button" class="py-2.5 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs active:scale-95 transition-all">☀️ Claro</button>
+                        <button id="btn-audio-more" type="button" class="py-2.5 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs active:scale-95 transition-all">🔊 Sonido</button>
+                    </div>
+                    <button id="btn-install-pwa-mob" type="button" class="hidden w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs active:scale-95 transition-all">📲 Instalar Tiro Maestro como App</button>
+                </div>
+
+                <div class="tm-glass rounded-2xl p-4 shadow-xl space-y-2.5">
+                    <h2 class="text-xs font-black uppercase tracking-wider text-amber-300">💾 Respaldo y Reinicio</h2>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-export-mob" type="button" class="py-2.5 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs active:scale-95 transition-all">⬇ Respaldar JSON</button>
+                        <button id="btn-import-mob" type="button" class="py-2.5 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs active:scale-95 transition-all">⬆ Restaurar JSON</button>
+                    </div>
+                    <button id="btn-reset-mob" type="button" class="w-full py-2.5 px-3 rounded-xl bg-red-700 hover:bg-red-600 text-white font-bold text-xs active:scale-95 transition-all">↺ Reiniciar Todo mi Progreso</button>
                 </div>
             </div>
-        </section>
 
-        <footer class="mt-auto pt-6 sm:pt-10 pb-2 text-center w-full">
-            <p class="text-slate-200 text-xs sm:text-sm font-medium tracking-wide tm-subtitle-shadow">
-                &copy; <span id="anio-actual"></span> Desarrollado por Juan Miguel Rios Redondo<br class="block sm:hidden"> | Tiro Maestro
+        </div>
+
+        <footer class="mt-auto pt-5 pb-2 text-center w-full">
+            <p class="text-slate-200 text-xs font-medium tracking-wide tm-subtitle-shadow">
+                &copy; <span id="anio-actual"></span> Desarrollado por Juan Miguel Rios Redondo | Tiro Maestro
             </p>
         </footer>
+
+        <!-- NAVEGACIÓN INFERIOR FIJA EN MÓVIL Y TABLET (< 1024px) — BOTTOM NAVIGATION BAR -->
+        <nav id="tm-bottom-nav" class="tm-bottom-nav lg:hidden fixed bottom-0 left-0 right-0 z-40" aria-label="Navegación principal">
+            <div class="grid grid-cols-4 max-w-xl mx-auto px-2 pt-1.5">
+                <button type="button" data-nav-tab="home" class="tm-bnav-btn active flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all active:scale-95">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                    <span class="text-[10px] font-bold">Inicio</span>
+                </button>
+                <button type="button" data-nav-tab="modules" class="tm-bnav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all active:scale-95">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></svg>
+                    <span class="text-[10px] font-bold">Módulos</span>
+                </button>
+                <button type="button" data-nav-tab="plan" class="tm-bnav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all active:scale-95">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                    <span class="text-[10px] font-bold">Plan</span>
+                </button>
+                <button type="button" data-nav-tab="more" class="tm-bnav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all active:scale-95">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    <span class="text-[10px] font-bold">Más</span>
+                </button>
+            </div>
+        </nav>
     </div>
 
     <!-- ========================================== -->
