@@ -1,19 +1,50 @@
 {
+  "id": "./",
   "name": "Tiro Maestro",
   "short_name": "Tiro Maestro",
   "description": "Plataforma unificada de billar: Sistema de Diamantes, Examen Pool, Plan de Entrenamiento, Técnica y Herramientas.",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#061a1b",
-  "theme_color": "#1e293b",
+  "background_color": "#0b1120",
+  "theme_color": "#0f172a",
   "lang": "es",
+  "launch_handler": {
+    "client_mode": ["navigate-existing", "auto"]
+  },
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://juanmiguel0927.github.io/TiroMaestro/manifest.json"
+    }
+  ],
   "icons": [
     {
-      "src": "./assets/img/ICO.jpeg",
+      "src": "./assets/img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./assets/img/icon-512.png",
       "sizes": "512x512",
-      "type": "image/jpeg",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

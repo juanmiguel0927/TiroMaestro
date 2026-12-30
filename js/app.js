@@ -512,26 +512,125 @@
         });
     }
 
-    // --- Botón Instalar App (PWA) ---
+    // --- Instalador Minimalista PWA (Android, iPhone y PC — detección real sin caché fija) ---
     let deferredInstallPrompt = null;
-    const btnInstallPwa = document.getElementById('btn-install-pwa');
-    const btnInstallPwaMob = document.getElementById('btn-install-pwa-mob');
+    const installBtns = [
+        document.getElementById('btn-install-pwa'),
+        document.getElementById('btn-install-pwa-mob'),
+        document.getElementById('btn-install-pwa-header-mob')
+    ].filter(Boolean);
+    const modalInstallGuide = document.getElementById('modal-install-guide');
+    const installGuideSteps = document.getElementById('install-guide-steps');
+    const installGuideSub = document.getElementById('install-guide-sub');
+    const btnCloseInstallGuide = document.getElementById('btn-close-install-guide');
+    const btnInstallGuideOk = document.getElementById('btn-install-guide-ok');
+
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(ua);
+
+    function isRunningAsInstalledApp() {
+        return window.matchMedia('(display-mode: standalone)').matches
+            || window.matchMedia('(display-mode: minimal-ui)').matches
+            || window.navigator.standalone === true
+            || (document.referrer && document.referrer.startsWith('android-app://'));
+    }
+
+    function setInstallButtonsVisible(visible) {
+        installBtns.forEach((b) => b.classList.toggle('hidden', !visible));
+    }
+
+    async function refreshInstallAvailability() {
+        // 1. Si ya está abierta como app instalada -> ocultar siempre
+        if (isRunningAsInstalledApp()) {
+            setInstallButtonsVisible(false);
+            return;
+        }
+        // 2. En Android/Chrome comprobar en tiempo real si la PWA está instalada (si se desinstaló, vuelve a salir)
+        if (typeof navigator.getInstalledRelatedApps === 'function') {
+            try {
+                const related = await navigator.getInstalledRelatedApps();
+                if (Array.isArray(related) && related.length > 0) {
+                    setInstallButtonsVisible(false);
+                    return;
+                }
+            } catch (e) {}
+        }
+        // 3. Mostrar botón minimalista si hay prompt nativo o si es móvil (Android / iPhone) sin instalar
+        const canOffer = Boolean(deferredInstallPrompt) || isIOS || isAndroid;
+        setInstallButtonsVisible(canOffer);
+    }
+
+    function openInstallGuide() {
+        if (!modalInstallGuide || !installGuideSteps) return;
+        if (isIOS) {
+            if (installGuideSub) installGuideSub.textContent = 'iPhone / iPad (Safari)';
+            installGuideSteps.innerHTML = `
+                <div class="flex items-start gap-2.5">
+                    <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 font-black flex items-center justify-center shrink-0">1</span>
+                    <p>Toca el botón <strong>Compartir</strong> <span class="inline-block px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-bold">⬆️</span> en la barra de Safari.</p>
+                </div>
+                <div class="flex items-start gap-2.5">
+                    <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 font-black flex items-center justify-center shrink-0">2</span>
+                    <p>Selecciona <strong>“Agregar a inicio”</strong> y pulsa <strong>Agregar</strong>. Se abrirá como app directa sin navegador.</p>
+                </div>
+            `;
+        } else {
+            if (installGuideSub) installGuideSub.textContent = 'Android (Chrome / Edge)';
+            installGuideSteps.innerHTML = `
+                <div class="flex items-start gap-2.5">
+                    <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 font-black flex items-center justify-center shrink-0">1</span>
+                    <p>Toca el menú <span class="inline-block px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-bold">⋮</span> en la esquina superior del navegador.</p>
+                </div>
+                <div class="flex items-start gap-2.5">
+                    <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 font-black flex items-center justify-center shrink-0">2</span>
+                    <p>Toca <strong>“Instalar aplicación”</strong> o <strong>“Agregar a pantalla principal”</strong> para abrir Tiro Maestro directo como app.</p>
+                </div>
+            `;
+        }
+        modalInstallGuide.classList.remove('hidden');
+    }
+
+    const closeInstallGuide = () => { if (modalInstallGuide) modalInstallGuide.classList.add('hidden'); };
+    if (btnCloseInstallGuide) btnCloseInstallGuide.addEventListener('click', closeInstallGuide);
+    if (btnInstallGuideOk) btnInstallGuideOk.addEventListener('click', closeInstallGuide);
+
     window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredInstallPrompt = e;
-        if (btnInstallPwa) btnInstallPwa.classList.remove('hidden');
-        if (btnInstallPwaMob) btnInstallPwaMob.classList.remove('hidden');
+        refreshInstallAvailability();
     });
-    const handleInstallClick = async () => {
-        if (!deferredInstallPrompt) return;
-        deferredInstallPrompt.prompt();
-        try { await deferredInstallPrompt.userChoice; } catch (e) {}
+
+    window.addEventListener('appinstalled', () => {
         deferredInstallPrompt = null;
-        if (btnInstallPwa) btnInstallPwa.classList.add('hidden');
-        if (btnInstallPwaMob) btnInstallPwaMob.classList.add('hidden');
+        setInstallButtonsVisible(false);
+        closeInstallGuide();
+        showToast('✅ Tiro Maestro instalada. Ábrela directo desde tu inicio.');
+    });
+
+    const handleInstallClick = async () => {
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            try {
+                const choice = await deferredInstallPrompt.userChoice;
+                if (choice && choice.outcome === 'accepted') {
+                    deferredInstallPrompt = null;
+                    setInstallButtonsVisible(false);
+                }
+            } catch (e) {}
+            return;
+        }
+        openInstallGuide();
     };
-    if (btnInstallPwa) btnInstallPwa.addEventListener('click', handleInstallClick);
-    if (btnInstallPwaMob) btnInstallPwaMob.addEventListener('click', handleInstallClick);
+    installBtns.forEach((b) => b.addEventListener('click', handleInstallClick));
+
+    try {
+        const dm = window.matchMedia('(display-mode: standalone)');
+        if (dm && dm.addEventListener) dm.addEventListener('change', refreshInstallAvailability);
+    } catch (e) {}
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshInstallAvailability(); });
+    window.addEventListener('focus', refreshInstallAvailability);
+    refreshInstallAvailability();
 
     // --- Navegación Inferior Nativa (Móvil / Tablet < 1024px) ---
     let activeMobTab = 'home';
@@ -963,7 +1062,9 @@
     // Registrar Service Worker para soporte offline (PWA)
     if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
         window.addEventListener('load', () => {
-            navigator.serviceWorker.register('./sw.js').catch(() => {});
+            navigator.serviceWorker.register('./sw.js').then((reg) => {
+                if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
+            }).catch(() => {});
         });
     }
 
