@@ -2,7 +2,7 @@
    TIRO MAESTRO - SERVICE WORKER (MODO OFFLINE / PWA)
    ========================================== */
 
-const CACHE_NAME = 'tiro-maestro-v42';
+const CACHE_NAME = 'tiro-maestro-v43';
 
 const CORE_ASSETS = [
     './',
@@ -47,7 +47,13 @@ const CORE_ASSETS = [
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME)
-            .then((cache) => cache.addAll(CORE_ASSETS))
+            .then((cache) => Promise.all(
+                CORE_ASSETS.map((url) =>
+                    fetch(url, { cache: 'reload' })
+                        .then((res) => { if (res && res.ok) return cache.put(url, res); })
+                        .catch(() => {})
+                )
+            ))
             .then(() => self.skipWaiting())
     );
 });
@@ -63,14 +69,17 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
 
-    // Network-First: en celular y escritorio siempre descarga la última versión y usa caché si no hay conexión
+    const reqUrl = new URL(event.request.url);
+    const isSameOrigin = reqUrl.origin === self.location.origin;
+
+    // Network-First real (sin caché HTTP obsoleta en archivos propios): siempre trae lo último de GitHub
     event.respondWith(
-        fetch(event.request).then((response) => {
+        fetch(event.request, isSameOrigin ? { cache: 'no-cache' } : undefined).then((response) => {
             if (response && response.status === 200) {
                 const clone = response.clone();
                 caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
             }
             return response;
-        }).catch(() => caches.match(event.request))
+        }).catch(() => caches.match(event.request, { ignoreSearch: true }))
     );
 });

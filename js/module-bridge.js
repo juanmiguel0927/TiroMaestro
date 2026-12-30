@@ -64,7 +64,7 @@
         const link = document.createElement('link');
         link.id = 'tm-unified-theme-css';
         link.rel = 'stylesheet';
-        link.href = '../../css/tm-theme.css';
+        link.href = '../../css/tm-theme.css?v=43';
         (document.head || document.documentElement).appendChild(link);
     }
     injectUnifiedTheme();

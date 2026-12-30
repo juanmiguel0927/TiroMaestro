@@ -10,7 +10,7 @@ window.TIRO_MAESTRO_MODULES = [
         description: 'Mitades, Triangulación, Plus, SID y Base 50 con simulador interactivo.',
         icon: '💎',
         borderClass: 'border-blue-500',
-        path: './modules/diamantes/index.html'
+        path: './modules/diamantes/index.html?v=43'
     },
     {
         id: 'examen',
@@ -19,7 +19,7 @@ window.TIRO_MAESTRO_MODULES = [
         description: 'Evaluación oficial de habilidades, puntajes, historial y guía PDF.',
         icon: '📝',
         borderClass: 'border-green-500',
-        path: './modules/examen/index.html'
+        path: './modules/examen/index.html?v=43'
     },
     {
         id: 'entrenamiento',
@@ -28,7 +28,7 @@ window.TIRO_MAESTRO_MODULES = [
         description: 'Plan progresivo, sesiones personalizadas, estadísticas y glosario.',
         icon: '🎱',
         borderClass: 'border-red-500',
-        path: './modules/entrenamiento/index.html'
+        path: './modules/entrenamiento/index.html?v=43'
     },
     {
         id: 'tecnica',
@@ -37,7 +37,7 @@ window.TIRO_MAESTRO_MODULES = [
         description: 'Postura, agarre, golpeo, metrónomo de ritmo y cuestionarios.',
         icon: '🎯',
         borderClass: 'border-purple-500',
-        path: './modules/tecnica/index.html'
+        path: './modules/tecnica/index.html?v=43'
     },
     {
         id: 'bandas',
@@ -46,6 +46,6 @@ window.TIRO_MAESTRO_MODULES = [
         description: 'Diamond Slicer, StrokeMaster Pro y PositionMaster imprimibles.',
         icon: '🔄',
         borderClass: 'border-yellow-500',
-        path: './modules/bandas/index.html'
+        path: './modules/bandas/index.html?v=43'
     }
 ];
