@@ -695,9 +695,13 @@
         elements.marcoApp.src = mod.path;
     }
 
-    function alternarPantallaCompleta() {
+    function alternarPantallaCompleta(hideShellFab = false) {
         elements.barraSuperior.classList.add('hidden');
-        elements.btnSalirFullscreen.classList.remove('hidden');
+        if (hideShellFab === true) {
+            elements.btnSalirFullscreen.classList.add('hidden');
+        } else {
+            elements.btnSalirFullscreen.classList.remove('hidden');
+        }
         document.body.classList.add('modo-inmersivo');
     }
 
@@ -930,7 +934,7 @@
             abrirModulo(data.moduleId);
         } else if (data.type === 'tiro-maestro:immersive') {
             if (data.active) {
-                alternarPantallaCompleta();
+                alternarPantallaCompleta(!!data.hideShellFab);
             } else {
                 salirPantallaCompleta();
             }

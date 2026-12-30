@@ -1,92 +1,305 @@
 /* ==========================================
-   TIRO MAESTRO - SISTEMA DE DISEÑO UNIFICADO
+   TIRO MAESTRO — SISTEMA DE DISEÑO UNIFICADO (v2)
    Aplicado automáticamente en los 5 módulos vía module-bridge.js
-   - Paleta consistente (Esmeralda, Dorado, Cian, Pizarra)
-   - Modo Claro / Modo Oscuro real en todos los módulos
-   - Espacios optimizados en iframe (sin cabeceras redundantes)
+   Concepto: App nativa moderna de Billar de Alto Contraste
+   Paleta: Esmeralda (#10b981) • Azul Torneo (#2563eb) • Dorado (#f59e0b) • Pizarra (#0f172a / #f1f5f9)
    ========================================== */
 
 :root {
     --tm-primary: #10b981;
     --tm-primary-dark: #047857;
-    --tm-accent: #facc15;
-    --tm-info: #0284c7;
-    --tm-radius: 12px;
-    --tm-font: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    --tm-secondary: #2563eb;
+    --tm-accent: #f59e0b;
+    --tm-danger: #ef4444;
+    --tm-bg-light: #f1f5f9;
+    --tm-card-light: #ffffff;
+    --tm-border-light: #e2e8f0;
+    --tm-text-light: #0f172a;
+    --tm-muted-light: #475569;
+    --tm-bg-dark: #0b1120;
+    --tm-card-dark: #1e293b;
+    --tm-border-dark: rgba(148, 163, 184, 0.2);
+    --tm-text-dark: #f8fafc;
+    --tm-muted-dark: #cbd5e1;
+    --tm-radius-card: 16px;
+    --tm-radius-ctrl: 12px;
+    --tm-shadow-light: 0 8px 24px rgba(15, 23, 42, 0.07);
+    --tm-shadow-dark: 0 10px 28px rgba(0, 0, 0, 0.35);
+    --tm-font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
-body {
-    font-family: var(--tm-font);
+/* Base tipográfica, scroll y tacto uniforme en toda la plataforma */
+html, body {
+    font-family: var(--tm-font) !important;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* Consistencia táctil en controles */
-button, select {
-    border-radius: 10px;
+button, select, input[type="submit"], input[type="button"] {
+    border-radius: var(--tm-radius-ctrl);
+    transition: transform 0.14s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+button:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+/* Scrollbar limpia y discreta */
+::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.45);
+    border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(16, 185, 129, 0.7);
 }
 
 /* ==========================================
-   MODO CLARO UNIFICADO EN MÓDULOS INTERNOS
+   1. SISTEMA DE DIAMANTES (Unificación Claro / Oscuro)
    ========================================== */
-
-/* 1. Diamantes en Modo Claro */
-body.tm-light-mode.tm-mod-diamantes {
-    background: #f1f5f9 !important;
-    color: #0f172a !important;
+body.tm-mod-diamantes:not(.is-fullscreen) {
+    background: var(--tm-bg-dark) !important;
+    color: var(--tm-text-dark) !important;
 }
-body.tm-light-mode.tm-mod-diamantes header h1 {
-    background: linear-gradient(90deg, #0369a1, #047857) !important;
+body.tm-mod-diamantes:not(.is-fullscreen) .glass-panel,
+body.tm-mod-diamantes:not(.is-fullscreen) .tabs-container {
+    border-radius: var(--tm-radius-card);
+    box-shadow: var(--tm-shadow-dark);
+}
+body.tm-mod-diamantes .tab-btn.active {
+    background: linear-gradient(135deg, #10b981, #059669) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35) !important;
+}
+
+/* Diamantes en Modo Claro (excluido en Pantalla Completa para mantener modo cine oscuro y máximo contraste) */
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) {
+    background: var(--tm-bg-light) !important;
+    color: var(--tm-text-light) !important;
+}
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) header h1 {
+    background: linear-gradient(90deg, #047857, #0284c7) !important;
     -webkit-background-clip: text !important;
     background-clip: text !important;
 }
-body.tm-light-mode.tm-mod-diamantes header p,
-body.tm-light-mode.tm-mod-diamantes .global-options span,
-body.tm-light-mode.tm-mod-diamantes footer p {
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) header p,
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) .global-options span,
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) footer p {
+    color: var(--tm-muted-light) !important;
+}
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) .glass-panel,
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) .tabs-container {
+    background: rgba(255, 255, 255, 0.96) !important;
+    border-color: var(--tm-border-light) !important;
+    color: var(--tm-text-light) !important;
+    box-shadow: var(--tm-shadow-light) !important;
+}
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) .tab-btn:not(.active) {
     color: #334155 !important;
 }
-body.tm-light-mode.tm-mod-diamantes .glass-panel,
-body.tm-light-mode.tm-mod-diamantes .tabs-container {
-    background: rgba(255, 255, 255, 0.94) !important;
-    border-color: #cbd5e1 !important;
-    color: #0f172a !important;
-}
-body.tm-light-mode.tm-mod-diamantes .tab-btn:not(.active) {
-    color: #334155 !important;
-}
-body.tm-light-mode.tm-mod-diamantes .info-panel h2,
-body.tm-light-mode.tm-mod-diamantes .info-panel p,
-body.tm-light-mode.tm-mod-diamantes .info-panel span.text-slate-300 {
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) .extra-controls .glass-panel span {
     color: #1e293b !important;
 }
-body.tm-light-mode.tm-mod-diamantes #tm-diamantes-realism .bg-slate-800\/70,
-body.tm-light-mode.tm-mod-diamantes #tm-diamantes-quick .bg-slate-800\/80 {
-    background: #e2e8f0 !important;
-}
-body.tm-light-mode.tm-mod-diamantes #tm-dr-toggle span.text-emerald-400 {
-    color: #047857 !important;
-}
-body.tm-light-mode.tm-mod-diamantes #tm-dq-toggle span.text-amber-300 {
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) .extra-controls .glass-panel span.text-yellow-400 {
     color: #b45309 !important;
 }
-body.tm-light-mode.tm-mod-diamantes #tm-dr-arrow,
-body.tm-light-mode.tm-mod-diamantes #tm-dq-arrow {
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) .extra-controls .glass-panel span.text-red-400 {
+    color: #dc2626 !important;
+}
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) .info-panel h2,
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) .info-panel > p,
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) .info-panel > div > span.text-slate-300 {
+    color: #1e293b !important;
+}
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) .info-panel .bg-slate-900 p {
+    color: #cbd5e1 !important;
+}
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) #tm-diamantes-realism .bg-slate-800\/70,
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) #tm-diamantes-quick .bg-slate-800\/80 {
+    background: #e2e8f0 !important;
+}
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) #tm-dr-toggle span.text-emerald-400 {
+    color: #047857 !important;
+}
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) #tm-dq-toggle span.text-amber-300 {
+    color: #b45309 !important;
+}
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) #tm-dr-arrow,
+body.tm-light-mode.tm-mod-diamantes:not(.is-fullscreen) #tm-dq-arrow {
     color: #334155 !important;
 }
 
-/* 2. Herramientas (Bandas / Diamond Slicer / Bola Fantasma 3D) en Modo Oscuro */
+/* ==========================================
+   2. EXAMEN POOL (Coherencia Claro / Oscuro y Contraste Total)
+   ========================================== */
+body.tm-mod-examen.animate-bg-pool {
+    animation: none !important;
+    background: linear-gradient(160deg, #064e3b 0%, #0f172a 55%, #0b1120 100%) !important;
+    background-attachment: fixed !important;
+}
+body.tm-light-mode.tm-mod-examen.animate-bg-pool {
+    background: linear-gradient(180deg, #ecfdf5 0%, #f1f5f9 45%, #e2e8f0 100%) !important;
+    color: var(--tm-text-light) !important;
+}
+body.tm-light-mode.tm-mod-examen header.sticky {
+    background: rgba(255, 255, 255, 0.94) !important;
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--tm-border-light) !important;
+}
+html.dark body.tm-mod-examen header.sticky {
+    background: rgba(15, 23, 42, 0.92) !important;
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--tm-border-dark) !important;
+}
+body.tm-light-mode.tm-mod-examen h1,
+body.tm-light-mode.tm-mod-examen h2 {
+    color: #0f172a !important;
+}
+body.tm-light-mode.tm-mod-examen .text-gray-300,
+body.tm-light-mode.tm-mod-examen .text-slate-300 {
+    color: #334155 !important;
+}
+
+/* ==========================================
+   3. ENTRENAMIENTOS (Paleta Tiro Maestro moderna)
+   ========================================== */
+body.tm-mod-entrenamiento {
+    --bg-color: #f1f5f9;
+    --container-bg: #ffffff;
+    --text-color: #0f172a;
+    --header-color: #0f172a;
+    --accent-color: #059669;
+    --border-color: #e2e8f0;
+    --tab-bg: #e2e8f0;
+    --tab-active-bg: #059669;
+    --tab-active-text: #ffffff;
+    --day-section-bg: #f8fafc;
+    --current-day-bg: #ecfdf5;
+    --current-day-border: #10b981;
+    --important-note-bg: #fffbeb;
+    --important-note-border: #f59e0b;
+    --activity-block-bg: #f0fdf4;
+    --activity-block-border: #10b981;
+    --shot-desc-bg: #ffffff;
+    --shot-desc-border: #cbd5e1;
+    --success-color: #059669;
+    --warning-color: #d97706;
+    --danger-color: #dc2626;
+    padding: 12px !important;
+}
+body.tm-mod-entrenamiento.dark-mode,
+html.dark body.tm-mod-entrenamiento {
+    --bg-color: #0b1120;
+    --container-bg: #1e293b;
+    --text-color: #f8fafc;
+    --header-color: #f8fafc;
+    --accent-color: #10b981;
+    --border-color: rgba(148, 163, 184, 0.22);
+    --tab-bg: #0f172a;
+    --tab-active-bg: #10b981;
+    --tab-active-text: #06281c;
+    --day-section-bg: #0f172a;
+    --current-day-bg: rgba(16, 185, 129, 0.14);
+    --current-day-border: #10b981;
+    --important-note-bg: rgba(245, 158, 11, 0.14);
+    --important-note-border: #f59e0b;
+    --activity-block-bg: rgba(16, 185, 129, 0.1);
+    --activity-block-border: #10b981;
+    --shot-desc-bg: #0f172a;
+    --shot-desc-border: #334155;
+}
+body.tm-mod-entrenamiento .container {
+    border-radius: 20px !important;
+    box-shadow: var(--tm-shadow-light) !important;
+    padding: 20px !important;
+}
+html.dark body.tm-mod-entrenamiento .container {
+    box-shadow: var(--tm-shadow-dark) !important;
+}
+body.tm-mod-entrenamiento .tab-button {
+    border-radius: 12px !important;
+    font-weight: 700 !important;
+}
+
+/* ==========================================
+   4. TÉCNICA Y BIOMECÁNICA (Modo Claro / Oscuro coherente)
+   ========================================== */
+body.tm-light-mode.tm-mod-tecnica {
+    background-color: var(--tm-bg-light) !important;
+    color: var(--tm-text-light) !important;
+}
+html.dark body.tm-mod-tecnica {
+    background-color: var(--tm-bg-dark) !important;
+    color: var(--tm-text-dark) !important;
+}
+
+/* ==========================================
+   5. HERRAMIENTAS (Diamond Slicer / StrokeMaster / Bola Fantasma 3D)
+   ========================================== */
+body.tm-mod-bandas {
+    background-color: var(--tm-bg-light) !important;
+    color: var(--tm-text-light) !important;
+}
+body.tm-mod-bandas .main-system-nav {
+    background: rgba(255, 255, 255, 0.94) !important;
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--tm-border-light) !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+    padding: 10px 14px !important;
+    gap: 8px !important;
+}
+body.tm-mod-bandas .main-system-nav button {
+    background-color: #e2e8f0 !important;
+    color: #334155 !important;
+    border-radius: 12px !important;
+    font-weight: 800 !important;
+    font-size: 12px !important;
+}
+body.tm-mod-bandas .main-system-nav button.active {
+    background: linear-gradient(135deg, #10b981, #059669) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.32) !important;
+}
+body.tm-mod-bandas .main-panel {
+    border-radius: var(--tm-radius-card) !important;
+    box-shadow: var(--tm-shadow-light) !important;
+}
+
 html.dark body.tm-mod-bandas {
-    background-color: #0f172a !important;
-    color: #e2e8f0 !important;
+    background-color: var(--tm-bg-dark) !important;
+    color: var(--tm-text-dark) !important;
+}
+html.dark body.tm-mod-bandas .main-system-nav {
+    background: rgba(15, 23, 42, 0.94) !important;
+    border-bottom: 1px solid var(--tm-border-dark) !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+}
+html.dark body.tm-mod-bandas .main-system-nav button {
+    background-color: #1e293b !important;
+    color: #cbd5e1 !important;
+}
+html.dark body.tm-mod-bandas .main-system-nav button.active {
+    background: linear-gradient(135deg, #10b981, #059669) !important;
+    color: #ffffff !important;
 }
 html.dark body.tm-mod-bandas .main-panel {
     background: #1e293b !important;
     color: #f1f5f9 !important;
     border-color: #334155 !important;
+    box-shadow: var(--tm-shadow-dark) !important;
 }
 html.dark body.tm-mod-bandas .control-group {
     background: #0f172a !important;
     border-color: #334155 !important;
     color: #e2e8f0 !important;
+    border-radius: 14px !important;
 }
 html.dark body.tm-mod-bandas .control-group label {
     color: #cbd5e1 !important;
